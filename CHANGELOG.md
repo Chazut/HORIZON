@@ -1,20 +1,28 @@
-# HORIZON 1.4.0
+# HORIZON 1.4.0 — DynamicMaps & Custom Bot Labels
 
 ## Features
 
-- **Build your own BotInfo labels.** Choose which details to show and which ones share a line, including bot difficulty and distance. Actions stay visible for all bots by default, or you can show them only for the bot you're following.
-- **Follow the raid on DynamicMaps.** The map arrow tracks your free camera or the bot or teammate you're following, including their floor and heading. Hold **Left Alt** to drag the minimap where you want it.
-- **See COMET squad roles.** BotInfo shows who's watching an exit during a siege, who's throwing a suppression grenade and who's holding the angle.
-- **Adjust your spectator view.** Set your own field of view. In Fika, you can also show living players' names, health and distance.
-
-## Changes
-
-- If footsteps go quiet in solo after Killcam or after losing a followed bot, HORIZON now records what the spectator camera could hear for troubleshooting.
+- **Bot difficulty.** BotInfo now shows each bot's difficulty alongside its SAIN personality.
+- **Distance labels.** See how far away a bot or player is in metres. In freecam, distance is measured from the camera. While following someone, it's measured from them.
+- **BotInfo field toggles.** Switch each detail on or off in the spectator menu or F12.
+- **Custom label layout.** Pick a line for each field. Put health and gear value together, or give the current action its own line.
+- **Followed bot actions.** Show actions only for the bot you're following. By default, you can still see every bot's actions.
+- **DynamicMaps tracking.** The map arrow follows your free camera. Attach to a bot or teammate to see their position, floor and facing direction, even as you orbit them.
+- **Draggable minimap.** Hold **Left Alt** and drag the DynamicMaps minimap. It remembers where you left it.
+- **COMET siege roles.** See which squad members are watching the exits.
+- **COMET grenade suppression roles.** See who's throwing the grenade and who's holding the angle.
+- **Spectator FOV.** Set the camera's vertical field of view from 30° to 110°.
+- **Fika player labels.** See the names and health of other living players while spectating.
 
 ## Fixes
 
-- **Fika follow selection.** Pressing **F** now follows the bot or teammate selected in Fika. Clicking a name in HORIZON's list still takes priority.
-- Your held weapon is now hidden by default when you spectate after extracting. You can turn it back on in the spectator settings.
+- **Fika follow selection.** Pressing **F** follows the teammate or bot selected in Fika. Clicking a name in HORIZON's list takes priority.
+- **Fika minimap visibility.** With spectator tracking enabled, the DynamicMaps minimap stays visible when Fika hides the raid HUD.
+- **Weapon left at extract.** HORIZON now hides your held weapon model while you spectate after extracting. You can turn it back on in the spectator menu.
+
+## Changes
+
+- **Footstep diagnostics.** If footsteps go quiet after Killcam or after you lose a followed bot in solo, HORIZON logs what happened to the footstep audio.
 
 # HORIZON 1.3.0
 
