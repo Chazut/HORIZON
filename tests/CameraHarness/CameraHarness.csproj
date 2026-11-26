@@ -10,6 +10,7 @@
     <Compile Include="../../src/BotDebugHooks.cs" Link="Production/BotDebugHooks.cs" />
     <Compile Include="../../src/DynamicMapsHooks.cs" Link="Production/DynamicMapsHooks.cs" />
     <Compile Include="../../src/SpectatorMapHud.cs" Link="Production/SpectatorMapHud.cs" />
+    <Compile Include="../../src/SpectatorAcousticRooms.cs" Link="Production/SpectatorAcousticRooms.cs" />
     <Reference Include="0Harmony" HintPath="C:/Games/SPT-4.1/BepInEx/core/0Harmony.dll" />
     <Compile Include="../../src/ExtractedPlayer.cs" Link="Production/ExtractedPlayer.cs" />
     <Compile Include="../../src/PmcCycle.cs" Link="Production/PmcCycle.cs" />

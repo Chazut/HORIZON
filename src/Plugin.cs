@@ -157,6 +157,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                     _configurationVisible = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), manager.Instance, getter);
             }
             _instance = this;
+            InstallSpectatorAcoustics();
             if (_fika != null)
             {
                 InstallFikaCamera();
@@ -423,6 +424,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             if (transition != FollowTransition.None)
                 Logger.LogInfo($"Follow target lost: {transition}, previous={previous}, autoSwitch={_settings.AutoSwitchOnDeath.Value}, target={_navigator.Caption}.");
         }
+        UpdateSpectatorAcoustics();
         if (_footsteps.Active)
         {
             try { _footsteps.Observe(_world!, _camera.Camera!, _navigator.FollowedTarget, transition, _physicsInfo); }
@@ -464,6 +466,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         // GameEnd derives profile playTime and its result callback from this clock. Do this only
         // once ending begins, so spectating never changes the live raid timer or bot timelines.
         _preparedEnd = true;
+        ClearSpectatorAcoustics();
         _mapHud?.Restore();
         _extractedWeapon.Update(null);
         _botDebugView.Clear();
@@ -481,6 +484,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void Reset(bool rollback = false)
     {
+        ClearSpectatorAcoustics();
         _mapHud?.Restore();
         if (_dragControl != 0 && GUIUtility.hotControl == _dragControl) GUIUtility.hotControl = 0;
         _dragControl = 0; _dragPosition = null;

@@ -205,6 +205,18 @@ if (File.Exists(dynamicMapsPath))
 using var game = AssemblyDefinition.ReadAssembly(Path.Combine(root, "EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll"), parameters);
 using var freecam = AssemblyDefinition.ReadAssembly(Path.Combine(root, "BepInEx/plugins/Terkoiz.Freecam/Terkoiz.Freecam.dll"), parameters);
 var entry = plugin.MainModule.GetType("Horizon.Plugin");
+var spatialAudio = game.MainModule.GetType("Audio.SpatialSystem.SpatialAudioSystem");
+Check(spatialAudio.Fields.Single(f => f.Name == "_audioRoomStorage").FieldType.FullName == "Audio.SpatialSystem.AudioRoomStorage" &&
+    spatialAudio.Properties.Single(p => p.Name == "ListenerCurrentRoom").PropertyType.Name == "ISpatialAudioRoom" &&
+    spatialAudio.Properties.Single(p => p.Name == "ListenerCurrentOutdoorRoomID").PropertyType.FullName == "System.Int32",
+    "Spectator room overrides bind to the installed EFT listener and its raw room storage");
+var cameraTick = entry.Methods.Single(m => m.Name == "LateUpdate").Body.Instructions.ToList();
+int CameraCall(string name) => cameraTick.FindIndex(i => i.Operand is MethodReference method && method.Name == name);
+Check(CameraCall("get_CameraWatching") >= 0 && CameraCall("Follow") > CameraCall("get_CameraWatching") &&
+    CameraCall("UpdateSpectatorAcoustics") > CameraCall("Follow"),
+    "The spectator samples the final camera position after updating a followed bot");
+Check(new[] { "Reset", "PrepareEnd" }.All(name => entry.Methods.Single(m => m.Name == name).Body.Instructions.Any(i =>
+    i.Operand is MethodReference { Name: "ClearSpectatorAcoustics" })), "Teardown and rollback release spectator audio");
 var stepPlayer = game.MainModule.GetType("EFT.Player");
 var stepSource = stepPlayer.Fields.Single(f => f.Name == "NestedStepSoundSource");
 var surfaceGate = stepPlayer.Methods.Single(m => m.Name == "CheckSurface");
