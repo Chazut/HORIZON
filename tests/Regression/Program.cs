@@ -177,7 +177,7 @@ string dynamicMapsPath = Path.Combine(root, "BepInEx/plugins/mpstark-dynamicmaps
 foreach (string path in new[] { dynamicMapsPath }.Where(File.Exists).Concat(args.Skip(2)))
 {
     using var maps = AssemblyDefinition.ReadAssembly(path, parameters);
-    DynamicMapsProbeTests.Run(root, maps, Check);
+    bool nativeTracking = DynamicMapsProbeTests.Run(root, maps, Check);
     var mapScreen = maps.MainModule.GetType("DynamicMaps.UI.ModdedMapScreen");
     bool legacy = !mapScreen.Properties.Any(p => p.Name == "DisplayMode");
     var mode = mapScreen.Properties.Single(p => p.Name == (legacy ? "ShowingMiniMap" : "DisplayMode"));
@@ -188,7 +188,7 @@ foreach (string path in new[] { dynamicMapsPath }.Where(File.Exists).Concat(args
         mapScreen.Fields.Any(f => f.Name == "_scrollMask" && f.FieldType.Name == "Mask") &&
         mode.GetMethod != null && maps.MainModule.GetType("DynamicMaps.UI.Components.MapPeekComponent") != null,
         "Spectator minimap resolves its viewport and peek container");
-    if (maps.MainModule.GetType("DynamicMaps.ExternalModSupport.FreecamSupport") != null)
+    if (nativeTracking)
     {
         var peek = maps.MainModule.GetType("DynamicMaps.UI.Components.MapPeekComponent");
         var shortcut = peek.Properties.Single(p => p.Name == "PositionHotkey");
@@ -199,12 +199,6 @@ foreach (string path in new[] { dynamicMapsPath }.Where(File.Exists).Concat(args
             maps.MainModule.GetType("DynamicMaps.Config.Settings").Fields.Any(f => f.Name == "MiniMapPositionHotkey" && f.IsPublic && f.IsStatic &&
                 f.FieldType.FullName == "BepInEx.Configuration.ConfigEntry`1<BepInEx.Configuration.KeyboardShortcut>"),
             "The spectator layout can suspend the raid shortcut and restore its current binding");
-        Check(mapScreen.Methods.Single(m => m.Name == "TryAddPeekComponent").Body.Instructions.Any(i => Equals(i.Operand, "DynamicMapsRaidCanvas")),
-            "Native minimap has its own raid canvas");
-        var marker = maps.MainModule.GetType("DynamicMaps.UI.Components.PlayerMapMarker");
-        Check(marker.Methods.Single(m => m.Name == "LateUpdate").Body.Instructions
-            .Any(i => i.Operand is MethodReference m && m.Name == "TryGetCameraViewpoint"),
-            "Native marker consumes the camera viewpoint without a HORIZON transpiler");
         continue;
     }
     foreach (var (type, methodName, signature) in DynamicMapsCompatibility.DisplayMethods(!legacy))

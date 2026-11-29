@@ -136,7 +136,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 try
                 {
                     var assembly = maps.Instance.GetType().Assembly;
-                    bool nativeMarker = DynamicMapsCompatibility.HasNativeCameraMarker(assembly);
+                    bool nativeMarker = DynamicMapsCompatibility.UsesNativeTracking(maps.Metadata.Version, assembly);
                     var peekType = assembly.GetType("DynamicMaps.UI.Components.MapPeekComponent", true)!;
                     if (!typeof(Component).IsAssignableFrom(peekType)) throw new InvalidOperationException("MapPeekComponent is no longer a Unity component.");
                     if (nativeMarker)

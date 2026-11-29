@@ -13,19 +13,12 @@ internal static class DynamicMapsCompatibility
     private const string MapView = "DynamicMaps.UI.Components.MapView";
     private const string Marker = "DynamicMaps.UI.Components.PlayerMapMarker";
 
-    // Native support was introduced in 1.3.1. Probe the contract so compatible forks
-    // can use it too. An incomplete native API must not fall back to the old transpilers.
-    internal static bool HasNativeCameraMarker(Assembly maps)
-    {
-        var support = maps.GetType("DynamicMaps.ExternalModSupport.FreecamSupport");
-        if (support == null) return false;
-        var viewpoint = maps.GetType("DynamicMaps.ExternalModSupport.MapViewpoint", true)!;
-        var method = support.GetMethod("TryGetCameraViewpoint", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
-            null, new[] { viewpoint.MakeByRefType() }, null);
-        if (method?.ReturnType != typeof(bool) || !method.GetParameters()[0].IsOut)
-            throw new MissingMethodException(support.FullName, "TryGetCameraViewpoint(out MapViewpoint)");
-        return true;
-    }
+    private static readonly Version NativeTrackingSince = new(1, 3, 1);
+
+    // Dynamic Maps owns tracking from 1.3.1 onward. Only older builds need a
+    // capability check, in case a fork backported the native camera marker.
+    internal static bool UsesNativeTracking(Version version, Assembly maps) =>
+        version >= NativeTrackingSince || maps.GetType("DynamicMaps.ExternalModSupport.FreecamSupport") != null;
 
     internal static MethodInfo[] ResolveDisplayMethods(Assembly maps)
     {

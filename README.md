@@ -43,7 +43,7 @@ ORBIT, BotDebug and Killcam are optional. With ORBIT, enable **Wake for spectato
 
 Dynamic Maps 1.3.1 shows its own camera marker in Freecam and Fika, including when you orbit a bot or teammate. In a normal raid, use Dynamic Maps' position shortcut (**Ctrl+Shift+Z** by default). While spectating, hold **Left Alt** or open the HORIZON menu and drag the minimap. HORIZON saves that position separately for future raids.
 
-On older supported Dynamic Maps builds, HORIZON tracks the camera or followed actor. The **Track spectator on DynamicMaps** option controls that legacy integration.
+HORIZON leaves camera tracking entirely to Dynamic Maps on version 1.3.1 and later. On older supported builds, the **Track spectator on DynamicMaps** option controls HORIZON's legacy tracking of the camera or followed actor. Older forks that backport the native camera marker also use their own tracking.
 
 ## Controls
 
