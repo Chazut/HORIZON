@@ -1,3 +1,9 @@
+# HORIZON 1.4.1 — Native Dynamic Maps Tracking and Spectator Audio
+
+- **Native camera marker.** Dynamic Maps 1.3.1 now handles the marker in solo and Fika. The arrow follows your camera, even when you orbit a bot or teammate. HORIZON only applies its tracking patches to older builds that need them.
+- **Separate minimap positions.** Place the minimap in a normal raid with Dynamic Maps' shortcut (default **Ctrl+Shift+Z**). While spectating, hold **Left Alt** or open the HORIZON menu and drag the minimap. Each mode remembers its own position.
+- **Audio after extraction.** Indoor and outdoor ambience now follows the spectator camera as you move away from the extract.
+
 # HORIZON 1.4.0 — DynamicMaps & Custom Bot Labels
 
 ## Features
