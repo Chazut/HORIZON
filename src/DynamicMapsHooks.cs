@@ -21,22 +21,21 @@ internal static class DynamicMapsHooks
 
     internal static void Install(Assembly maps, Func<IPlayer, (Camera?, Player?)> observer)
     {
-        void Patch(string typeName, params string[] methods)
-        {
-            var type = maps.GetType(typeName, true)!;
-            foreach (string name in methods)
-            {
-                var method = type.GetMethod(name, Methods) ?? throw new MissingMethodException(typeName, name);
-                Patches.Patch(method, transpiler: new HarmonyMethod(typeof(DynamicMapsHooks), nameof(ReplaceDisplayReads)));
-            }
-        }
+        var methods = DynamicMapsCompatibility.ResolveDisplayMethods(maps);
+        // Check the original IL before touching any method. Harmony runs the same
+        // checks again when applying the transpiler alongside other mods' patches.
+        // HarmonyX exposes ILGenerator and Label through Unity's mscorlib.
+        var reader = AccessTools.DeclaredMethod(typeof(PatchProcessor), nameof(PatchProcessor.GetOriginalInstructions),
+            new[] { typeof(MethodBase), typeof(ILGenerator) });
+        var read = (Func<MethodBase, ILGenerator?, List<CodeInstruction>>)reader.CreateDelegate(typeof(Func<MethodBase, ILGenerator?, List<CodeInstruction>>));
+        foreach (var method in methods)
+            ReplaceDisplayReads(read(method, null), method);
 
         try
         {
-            Patch("DynamicMaps.UI.ModdedMapScreen", "OnShowInRaid", "CenterOnPlayer", "OnZoomMain", "OnZoomMini");
-            Patch("DynamicMaps.UI.Components.PlayerMapMarker", "Create", "LateUpdate");
-            Patch("DynamicMaps.UI.Controls.PlayerPositionText", "Update");
-            Patch("DynamicMaps.PlayerDotSpawner", "Update");
+            var transpiler = new HarmonyMethod(typeof(DynamicMapsHooks), nameof(ReplaceDisplayReads));
+            foreach (var method in methods)
+                Patches.Patch(method, transpiler: transpiler);
             _observer = observer;
         }
         catch (Exception installError)
@@ -90,7 +89,8 @@ internal static class DynamicMapsHooks
             i.opcode = OpCodes.Call;
             i.operand = typeof(DynamicMapsHooks).GetMethod(replacement, Methods);
         }
-        if (positions != 1 || rotations != (markerUpdate ? 1 : 0))
+        if (positions != DynamicMapsCompatibility.PositionReads(original.DeclaringType?.FullName, original.Name) ||
+            rotations != (markerUpdate ? 1 : 0))
             throw new InvalidOperationException("Unrecognized DynamicMaps coordinate reads in " + original);
         if (markerUpdate)
         {
@@ -98,9 +98,11 @@ internal static class DynamicMapsHooks
             // update and callback timer even then, but only for the local spectator.
             int guard = code.FindIndex(i => i.opcode == OpCodes.Ret);
             var getPlayer = original.DeclaringType!.GetProperty("Player", Methods)?.GetMethod ?? throw new MissingMemberException("DynamicMaps marker Player");
-            if (guard < 2 || guard + 1 >= code.Count || !code[1].Calls(getPlayer) ||
+            if (guard < 2 || guard + 1 >= code.Count || getPlayer.IsStatic || getPlayer.ReturnType != typeof(IPlayer) ||
+                code[0].opcode != OpCodes.Ldarg_0 || !code[1].Calls(getPlayer) ||
                 (code[guard - 1].opcode != OpCodes.Brfalse_S && code[guard - 1].opcode != OpCodes.Brfalse) ||
-                code[guard - 1].operand is not Label update)
+                code[guard - 1].operand is not Label update ||
+                AccessTools.Field(typeof(CodeInstruction), "labels").GetValue(code[guard + 1]) is not List<Label> labels || !labels.Contains(update))
                 throw new InvalidOperationException("Unrecognized DynamicMaps marker body guard");
             code.InsertRange(0, new[] {
                 new CodeInstruction(OpCodes.Ldarg_0),

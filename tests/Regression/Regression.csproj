@@ -7,6 +7,7 @@
     <SptRoot Condition="'$(SptRoot)' == ''">C:\Games\SPT-4.1</SptRoot>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/DynamicMapsCompatibility.cs" Link="Production/DynamicMapsCompatibility.cs" />
     <Compile Include="../../src/PmcCycle.cs" Link="Production/PmcCycle.cs" />
     <Compile Include="../../src/SpectatorSession.cs" Link="Production/SpectatorSession.cs" />
     <Compile Include="../../src/SpectatorPhysics.cs" Link="Production/SpectatorPhysics.cs" />

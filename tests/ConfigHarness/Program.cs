@@ -26,6 +26,7 @@ try
     string path = Path.Combine(dir, "fresh.cfg");
     var fresh = new SpectatorSettings(new ConfigFile(path, false));
     Check(fresh.DynamicMapsTracking.Value, "DynamicMaps spectator tracking defaults to on");
+    Check(fresh.SpectatorMinimapPosition.Value.x == 1f && fresh.SpectatorMinimapPosition.Value.y == 1f, "Spectator minimap starts at the top right");
     fresh.DynamicMapsTracking.Value = false;
     Check(!new SpectatorSettings(new ConfigFile(path, false)).DynamicMapsTracking.Value, "DynamicMaps opt-out survives a restart");
     Check(!fresh.UseSpectatorFov.Value && fresh.ShowHumanLabels.Value && fresh.ShowDistance.Value &&
@@ -83,6 +84,7 @@ try
     fresh.ZoomSpeed.Value = 3f;
     fresh.HelpPosition.Value = new Vector2(.25f, .75f);
     fresh.MenuPosition.Value = new Vector2(.6f, .2f);
+    fresh.SpectatorMinimapPosition.Value = new Vector2(.35f, .8f);
     fresh.OrientationKey.Value = new KeyboardShortcut(KeyCode.F8);
     fresh.BotInfoKey.Value = new KeyboardShortcut(KeyCode.J, KeyCode.LeftShift);
     fresh.AfterDeath.Value = false;
@@ -100,6 +102,7 @@ try
     reload.InterfaceScale.Value = .1f;
     Check(reload.InterfaceScale.Value == .75f, "Minimum interface scale bounded");
     Check(reload.HelpPosition.Value.x == .25f && reload.HelpPosition.Value.y == .75f && reload.MenuPosition.Value.x == .6f && reload.MenuPosition.Value.y == .2f, "Separate dragged panel positions survive restart");
+    Check(reload.SpectatorMinimapPosition.Value.x == .35f && reload.SpectatorMinimapPosition.Value.y == .8f, "Spectator minimap position survives restart in HORIZON's config");
     Check(reload.OrientationKey.Value.MainKey == KeyCode.F8, "Customized orientation key survives restart");
     Check(reload.BotInfoKey.Value.Equals(fresh.BotInfoKey.Value), "Configured Bot info shortcut and modifier survive restart");
     Check(!reload.AfterDeath.Value && !reload.AfterExtraction.Value && !reload.ShowHelp.Value && reload.Overlay.Value == SpectatorOverlay.BotInfo, "Independent toggles survive restart");

@@ -136,18 +136,31 @@ public sealed partial class Plugin : BaseUnityPlugin
                 try
                 {
                     var assembly = maps.Instance.GetType().Assembly;
+                    bool nativeMarker = DynamicMapsCompatibility.HasNativeCameraMarker(assembly);
                     var peekType = assembly.GetType("DynamicMaps.UI.Components.MapPeekComponent", true)!;
-                    DynamicMapsHooks.Install(assembly, MapObserver);
-                    _mapHud = new SpectatorMapHud(() => {
-                        var screen = Singleton<EFT.UI.CommonUI>.Instance?.EftBattleUIScreen;
-                        return screen != null && !screen.gameObject.activeInHierarchy
-                            ? screen.GetComponentInChildren(peekType, true)?.transform : null;
-                    });
-                    Logger.LogInfo("DynamicMaps spectator tracking ready.");
-                    try { _mapDrag = new DynamicMiniMapDrag(maps.Instance); }
+                    if (!typeof(Component).IsAssignableFrom(peekType)) throw new InvalidOperationException("MapPeekComponent is no longer a Unity component.");
+                    if (nativeMarker)
+                    {
+                        Logger.LogInfo("Using Dynamic Maps' native freecam marker and raid canvas.");
+                    }
+                    else
+                    {
+                        try
+                        {
+                            DynamicMapsHooks.Install(assembly, MapObserver);
+                            Logger.LogInfo("DynamicMaps spectator tracking ready.");
+                        }
+                        catch (Exception e) { Logger.LogWarning("DynamicMaps spectator tracking unavailable: " + e.GetBaseException().Message); }
+                        _mapHud = new SpectatorMapHud(() => {
+                            var screen = Singleton<EFT.UI.CommonUI>.Instance?.EftBattleUIScreen;
+                            return screen != null && !screen.gameObject.activeInHierarchy
+                                ? screen.GetComponentInChildren(peekType, true)?.transform : null;
+                        });
+                    }
+                    try { _mapDrag = new DynamicMiniMapDrag(maps.Instance, peekType, _settings.SpectatorMinimapPosition, nativeMarker); }
                     catch (Exception e) { Logger.LogWarning("DynamicMaps mini-map dragging unavailable: " + e.Message); }
                 }
-                catch (Exception e) { Logger.LogWarning("DynamicMaps spectator tracking unavailable: " + e); }
+                catch (Exception e) { Logger.LogWarning("DynamicMaps spectator minimap unavailable: " + e.GetBaseException().Message); }
             }
             // Optional: allow F12 configuration without fighting over its mouse cursor.
             if (Chainloader.PluginInfos.TryGetValue("com.bepis.bepinex.configurationmanager", out var manager))
@@ -401,8 +414,8 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void LateUpdate()
     {
-        if (!CameraWatching) return;
-        if (_mapHud != null)
+        if (!CameraWatching) { _mapDrag?.Restore(); return; }
+        if (_mapHud != null && !_preparedEnd)
         {
             try { _mapHud.Update(_settings.DynamicMapsTracking.Value, Time.unscaledTime); }
             catch (Exception e)
@@ -410,6 +423,16 @@ public sealed partial class Plugin : BaseUnityPlugin
                 Logger.LogWarning("Could not display DynamicMaps over the hidden HUD: " + e.Message);
                 _mapHud.Restore();
                 _mapHud = null;
+            }
+        }
+        if (_mapDrag != null && !_preparedEnd)
+        {
+            try { _mapDrag.Update(); }
+            catch (Exception e)
+            {
+                _mapDrag.Restore();
+                _mapDrag = null;
+                Logger.LogWarning("Spectator minimap positioning unavailable: " + e.GetBaseException().Message);
             }
         }
         _camera.SetSpectatorFov(_settings.UseSpectatorFov.Value, _settings.SpectatorFov.Value);
@@ -467,6 +490,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         // once ending begins, so spectating never changes the live raid timer or bot timelines.
         _preparedEnd = true;
         ClearSpectatorAcoustics();
+        _mapDrag?.Restore();
         _mapHud?.Restore();
         _extractedWeapon.Update(null);
         _botDebugView.Clear();
@@ -485,6 +509,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     private void Reset(bool rollback = false)
     {
         ClearSpectatorAcoustics();
+        _mapDrag?.Restore();
         _mapHud?.Restore();
         if (_dragControl != 0 && GUIUtility.hotControl == _dragControl) GUIUtility.hotControl = 0;
         _dragControl = 0; _dragPosition = null;

@@ -41,7 +41,9 @@ Updating from a build installed in `BepInEx/plugins/RaidSpectator`? Remove that 
 
 ORBIT, BotDebug and Killcam are optional. With ORBIT, enable **Wake for spectators** to observe awake bots.
 
-If you use DynamicMaps, your map arrow follows the free camera. Attach to a bot or teammate and the arrow shows their position, floor and heading, even while you orbit them. Detach to track the camera again. Hold **Left Alt** (or open the spectator menu) and drag the mini-map to move it. Dropping it saves the new position in DynamicMaps. You can turn **Track spectator on DynamicMaps** off in the spectator menu or F12.
+Dynamic Maps 1.3.1 shows its own camera marker in Freecam and Fika, including when you orbit a bot or teammate. In a normal raid, use Dynamic Maps' position shortcut (**Ctrl+Shift+Z** by default). While spectating, hold **Left Alt** or open the HORIZON menu and drag the minimap. HORIZON saves that position separately for future raids.
+
+On older supported Dynamic Maps builds, HORIZON tracks the camera or followed actor. The **Track spectator on DynamicMaps** option controls that legacy integration.
 
 ## Controls
 

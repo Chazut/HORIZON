@@ -5,102 +5,176 @@ using UnityEngine;
 
 namespace Horizon;
 
-// DynamicMaps owns the mask, its corner anchor and its two saved offsets.
-// Preview movement directly on the mask and write the native settings once on drop.
+// Move the peek container only while it hosts the spectator minimap. DynamicMaps
+// keeps full ownership of its viewport, animation, and normal raid settings.
 internal sealed class DynamicMiniMapDrag
 {
     private readonly object _plugin;
     private readonly FieldInfo _map, _mask;
-    private readonly PropertyInfo _showingMiniMap;
-    private readonly ConfigEntry<float> _x, _y;
+    private readonly PropertyInfo _mode;
+    private readonly object _miniMode;
+    private readonly Type _peekType;
+    private readonly ConfigEntry<Vector2> _position;
     private readonly Vector3[] _corners = new Vector3[4];
-    private RectTransform? _drag;
-    private Vector2 _start, _mouse;
+    private RectTransform? _host, _viewport, _canvasParent;
+    private Canvas? _canvas;
+    private Camera? EventCamera => _canvas != null && _canvas.renderMode != RenderMode.ScreenSpaceOverlay ? _canvas.worldCamera : null;
+    private Vector2 _origin, _bottomLeft, _available, _grab, _preview;
     private int _control;
     private bool _moved;
 
-    internal DynamicMiniMapDrag(object plugin)
+    private readonly FieldInfo? _peek;
+    private readonly PropertyInfo? _positionHotkey;
+    private readonly MethodInfo? _cancelRaidEdit;
+    private readonly FieldInfo? _configuredHotkey;
+    private Component? _shortcutOwner;
+    private Func<KeyboardShortcut>? _getShortcut;
+    private Action<KeyboardShortcut>? _setShortcut;
+
+    internal DynamicMiniMapDrag(object plugin, Type peekType, ConfigEntry<Vector2> position, bool nativeMarker)
     {
         _plugin = plugin;
-        _map = plugin.GetType().GetField("Map") ?? throw new MissingFieldException("DynamicMaps.Map");
-        const BindingFlags privateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
-        _mask = _map.FieldType.GetField("_scrollMask", privateInstance) ?? throw new MissingFieldException("_scrollMask");
-        _showingMiniMap = _map.FieldType.GetProperty("ShowingMiniMap", privateInstance) ?? throw new MissingMemberException("ShowingMiniMap");
-        var settings = plugin.GetType().Assembly.GetType("DynamicMaps.Config.Settings", true)!;
-        ConfigEntry<float> Offset(string axis) => settings.GetField("MiniMapScreenOffset" + axis)?.GetValue(null) as ConfigEntry<float>
-            ?? throw new MissingMemberException("MiniMapScreenOffset" + axis);
-        _x = Offset("X");
-        _y = Offset("Y");
+        _peekType = peekType;
+        _position = position;
+        const BindingFlags instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        _map = plugin.GetType().GetField("Map", instance) ?? throw new MissingFieldException("DynamicMaps.Map");
+        _mask = _map.FieldType.GetField("_scrollMask", instance) ?? throw new MissingFieldException("_scrollMask");
+        if (!typeof(Component).IsAssignableFrom(_map.FieldType) || !typeof(Component).IsAssignableFrom(_mask.FieldType))
+            throw new InvalidOperationException("DynamicMaps viewport is no longer a Unity component.");
+        var mode = _map.FieldType.GetProperty("DisplayMode", instance);
+        _mode = mode ?? _map.FieldType.GetProperty("ShowingMiniMap", instance) ?? throw new MissingMemberException("Minimap visibility");
+        if (!_mode.CanRead || _mode.GetIndexParameters().Length != 0 || (mode == null && _mode.PropertyType != typeof(bool)))
+            throw new InvalidOperationException("Unexpected DynamicMaps minimap visibility property.");
+        _miniMode = mode == null ? true : Enum.Parse(mode.PropertyType, "Mini");
+        if (nativeMarker)
+        {
+            _peek = _map.FieldType.GetField("_peekComponent", instance);
+            _positionHotkey = peekType.GetProperty("PositionHotkey", instance);
+            _cancelRaidEdit = peekType.GetMethod("CancelMiniMapPositionEdit", instance, null, Type.EmptyTypes, null);
+            _configuredHotkey = peekType.Assembly.GetType("DynamicMaps.Config.Settings")?.GetField("MiniMapPositionHotkey");
+            if (_peek?.FieldType != peekType || _positionHotkey?.PropertyType != typeof(KeyboardShortcut) ||
+                !_positionHotkey.CanRead || !_positionHotkey.CanWrite || _cancelRaidEdit?.ReturnType != typeof(void) ||
+                _configuredHotkey?.FieldType != typeof(ConfigEntry<KeyboardShortcut>) || !_configuredHotkey.IsStatic)
+                throw new MissingMemberException("DynamicMaps minimap position editor");
+        }
     }
 
-    private RectTransform? VisibleMask()
+    internal void Update()
     {
         var map = _map.GetValue(_plugin) as Component;
-        if (map == null || !map.gameObject.activeInHierarchy || !(bool)_showingMiniMap.GetValue(map)) return null;
-        return (_mask.GetValue(map) as Component)?.transform as RectTransform;
+        if (_peek != null) HoldRaidShortcut(map == null ? null : _peek.GetValue(map) as Component);
+        if (map == null || !map.gameObject.activeInHierarchy || !_miniMode.Equals(_mode.GetValue(map)) ||
+            map.transform.parent is not RectTransform host)
+        {
+            RestoreViewport();
+            return;
+        }
+        if (_host != host || _viewport == null)
+        {
+            RestoreViewport();
+            if (host.GetComponent(_peekType) == null || (_mask.GetValue(map) as Component)?.transform is not RectTransform viewport) return;
+            _host = host;
+            _viewport = viewport;
+            _origin = host.anchoredPosition;
+        }
+        if (host.parent is not RectTransform parent) { RestoreViewport(); return; }
+        if (_canvasParent != parent)
+        {
+            _canvasParent = parent;
+            _canvas = host.GetComponentInParent<Canvas>()?.rootCanvas;
+        }
+        var camera = EventCamera;
+        _viewport.GetWorldCorners(_corners);
+        var min = RectTransformUtility.WorldToScreenPoint(camera, _corners[0]);
+        var max = RectTransformUtility.WorldToScreenPoint(camera, _corners[2]);
+        _available = new Vector2(SpectatorInterface.Available(Screen.width, max.x - min.x, 0),
+            SpectatorInterface.Available(Screen.height, max.y - min.y, 0));
+        var position = _moved ? _preview : _position.Value;
+        _bottomLeft = new Vector2(SpectatorInterface.Position(position.x, _available.x, 0),
+            SpectatorInterface.Position(position.y, _available.y, 0));
+        if ((_bottomLeft - min).sqrMagnitude > .01f &&
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, min, camera, out var from) &&
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, _bottomLeft, camera, out var to))
+            host.anchoredPosition += to - from;
     }
 
     internal void Handle(bool interactive, bool panelUnderMouse)
     {
         int id = GUIUtility.GetControlID(82144, FocusType.Passive);
-        var ev = Event.current;
-        if (!interactive) { Cancel(); return; }
-        bool begin = ev.type == EventType.MouseDown && ev.button == 0 && !panelUnderMouse && GUIUtility.hotControl == 0;
-        if (!begin && (_control == 0 || (ev.rawType != EventType.MouseUp && ev.type != EventType.MouseDrag))) return;
-        var mask = VisibleMask();
-        if (mask == null || mask.parent is not RectTransform parent || (_control != 0 && (mask != _drag || GUIUtility.hotControl != _control)))
+        if (!interactive || _host == null || _viewport == null || !_viewport.gameObject.activeInHierarchy ||
+            (_control != 0 && GUIUtility.hotControl != _control))
         { Cancel(); return; }
-        var canvas = mask.GetComponentInParent<Canvas>()?.rootCanvas;
-        var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-        Vector2 screen = new(ev.mousePosition.x, Screen.height - ev.mousePosition.y);
-        if (begin)
+        var ev = Event.current;
+        var mouse = new Vector2(ev.mousePosition.x, Screen.height - ev.mousePosition.y);
+        if (ev.type == EventType.MouseDown && ev.button == 0 && !panelUnderMouse && GUIUtility.hotControl == 0)
         {
-            if (!RectTransformUtility.RectangleContainsScreenPoint(mask, screen, camera)) return;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, camera, out _mouse)) return;
-            _start = mask.anchoredPosition;
-            _drag = mask;
+            if (!RectTransformUtility.RectangleContainsScreenPoint(_viewport, mouse, EventCamera)) return;
+            _grab = mouse - _bottomLeft;
             _control = GUIUtility.hotControl = id;
         }
-        else if (ev.rawType == EventType.MouseUp)
+        else if (_control != 0 && (ev.type == EventType.MouseDrag || ev.rawType == EventType.MouseUp))
         {
-            var position = mask.anchoredPosition;
-            var pivot = mask.pivot;
+            _moved |= ev.type == EventType.MouseDrag;
             if (_moved)
             {
-                _x.Value = pivot.x > .5f ? -position.x : position.x;
-                _y.Value = pivot.y > .5f ? -position.y : position.y;
+                var min = mouse - _grab;
+                _preview = new Vector2(SpectatorInterface.Normalize(min.x, _available.x, 0),
+                    SpectatorInterface.Normalize(min.y, _available.y, 0));
+                if (ev.rawType == EventType.MouseUp) _position.Value = _preview;
             }
-            Release();
+            if (ev.rawType == EventType.MouseUp) Cancel();
         }
-        else
-        {
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen, camera, out var local)) return;
-            _moved = true;
-            mask.anchoredPosition = _start + local - _mouse;
-            // Clamp the actual viewport, including canvas scaling and all four native corner choices.
-            mask.GetWorldCorners(_corners);
-            Vector2 min = RectTransformUtility.WorldToScreenPoint(camera, _corners[0]);
-            Vector2 max = RectTransformUtility.WorldToScreenPoint(camera, _corners[2]);
-            var clamped = new Vector2(Mathf.Clamp(min.x, 0, Mathf.Max(0, Screen.width - (max.x - min.x))),
-                Mathf.Clamp(min.y, 0, Mathf.Max(0, Screen.height - (max.y - min.y))));
-            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(parent, screen + clamped - min, camera, out var corrected))
-                mask.anchoredPosition += corrected - local;
-        }
+        else return;
         ev.Use();
     }
 
     internal void Cancel()
     {
-        if (_control == 0) return;
-        if (_drag != null && VisibleMask() == _drag) _drag.anchoredPosition = _start;
-        Release();
-    }
-
-    private void Release()
-    {
-        if (GUIUtility.hotControl == _control) GUIUtility.hotControl = 0;
+        if (_control != 0 && GUIUtility.hotControl == _control) GUIUtility.hotControl = 0;
         _control = 0;
         _moved = false;
-        _drag = null;
+    }
+
+    // The native editor saves to the normal raid profile. While spectating only
+    // HORIZON's drag handles the minimap. Leave the BepInEx binding itself alone.
+    private void HoldRaidShortcut(Component? peek)
+    {
+        if (_shortcutOwner != peek)
+        {
+            ReleaseRaidShortcut();
+            if (peek == null) return;
+            _cancelRaidEdit!.Invoke(peek, null);
+            _getShortcut = (Func<KeyboardShortcut>)_positionHotkey!.GetMethod!.CreateDelegate(typeof(Func<KeyboardShortcut>), peek);
+            _setShortcut = (Action<KeyboardShortcut>)_positionHotkey.SetMethod!.CreateDelegate(typeof(Action<KeyboardShortcut>), peek);
+            _shortcutOwner = peek;
+        }
+        if (peek != null && _getShortcut!().MainKey != KeyCode.None)
+            _setShortcut!(KeyboardShortcut.Empty);
+    }
+
+    private void ReleaseRaidShortcut()
+    {
+        if (_shortcutOwner != null && _getShortcut!().MainKey == KeyCode.None &&
+            _configuredHotkey!.GetValue(null) is ConfigEntry<KeyboardShortcut> configured)
+            _setShortcut!(configured.Value);
+        _shortcutOwner = null;
+        _getShortcut = null;
+        _setShortcut = null;
+    }
+
+    internal void Restore()
+    {
+        ReleaseRaidShortcut();
+        RestoreViewport();
+    }
+
+    private void RestoreViewport()
+    {
+        Cancel();
+        if (_host != null) _host.anchoredPosition = _origin;
+        _host = null;
+        _viewport = null;
+        _canvasParent = null;
+        _canvas = null;
     }
 }

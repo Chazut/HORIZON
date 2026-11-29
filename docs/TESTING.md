@@ -62,7 +62,7 @@ For a live check, connect two graphical players to a hosted raid. Repeat with a 
 
 ## Spectator labels, FOV and extraction visuals
 
-- With DynamicMaps installed, leave its minimap on, then die or extract. Fly to another floor, attach to a moving PMC, orbit it and detach. Check the local arrow, heading, floor and center hotkey in each mode. The corpse marker should stay at the death site. Repeat as a Fika guest while the battle HUD is hidden, toggle **Track spectator on DynamicMaps** off and on, then check the next raid while alive.
+- With Dynamic Maps 1.3.1, place the raid minimap with its shortcut, then die or extract. Check the native camera marker, heading, selected floor and center in solo and as a Fika guest, including while orbiting a moving PMC. With Left Alt held, drag the spectator minimap to a different corner. Switch between peek and minimap, then enter another raid and check both saved positions and the normal raid shortcut. On an older supported build also check the legacy tracking toggle.
 
 - Follow a teammate in Fika, press F, then repeat after selecting another human and a bot. Click a bot in HORIZON with a different native target selected. Each visit should use the latest selection. Repeat with bot spectating disabled. Only human labels and human follow should be available.
 - Compare label distances from freecam, native Fika follow and HORIZON orbit. Toggle player labels and follow-only actions separately. Filtering actions should leave health and distance visible on other labels.
