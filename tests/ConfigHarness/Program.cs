@@ -29,6 +29,9 @@ try
     Check(fresh.SpectatorMinimapPosition.Value.x == 1f && fresh.SpectatorMinimapPosition.Value.y == 1f, "Spectator minimap starts at the top right");
     fresh.DynamicMapsTracking.Value = false;
     Check(!new SpectatorSettings(new ConfigFile(path, false)).DynamicMapsTracking.Value, "DynamicMaps opt-out survives a restart");
+    Check(fresh.SatelliteMinimap.Value, "SatelliteOverlay defaults to on independently of Dynamic Maps");
+    fresh.SatelliteMinimap.Value = false;
+    Check(!new SpectatorSettings(new ConfigFile(path, false)).SatelliteMinimap.Value, "SatelliteOverlay opt-out survives a restart");
     Check(!fresh.UseSpectatorFov.Value && fresh.ShowHumanLabels.Value && fresh.ShowDistance.Value &&
         !fresh.ActionsOnlyWhenFollowing.Value && fresh.UseFikaSelection.Value && fresh.HideExtractedWeapon.Value, "Spectator roadmap defaults, including actions for everyone");
     Check(fresh.LabelOptions.Length == 11 && fresh.LabelOptions.Select(x => x.Field).Distinct().Count() == 11

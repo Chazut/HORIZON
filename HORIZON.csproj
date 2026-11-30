@@ -15,6 +15,7 @@
     <SptRoot Condition="'$(SptRoot)' == ''">C:\Games\SPT-4.1</SptRoot>
   </PropertyGroup>
   <ItemGroup><Compile Include="src/**/*.cs" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="src/SatelliteMinimap.js" LogicalName="Horizon.SatelliteMinimap.js" /></ItemGroup>
   <!-- The transport consumes HORIZON's internal API. Compile it against a private
        reference build, then embed it in the player-facing assembly. -->
   <PropertyGroup>

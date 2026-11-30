@@ -171,6 +171,26 @@ foreach (string path in new[] { "BepInEx/core", "EscapeFromTarkov_Data/Managed",
 var parameters = new ReaderParameters { AssemblyResolver = resolver };
 using var plugin = AssemblyDefinition.ReadAssembly(Path.Combine(project, "bin/Release/netstandard2.1/HORIZON.dll"), parameters);
 Check(plugin.Name.Name == "HORIZON", "Plugin assembly uses the HORIZON name");
+Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name is "SatelliteOverlay.Client" or "Anvil-WebOverlay" or "Satellite.Client"),
+    "HORIZON loads without the Satellite mods");
+Check(plugin.MainModule.Resources.Any(r => r.Name == "Horizon.SatelliteMinimap.js"), "Spectator minimap adapter is packaged");
+var satelliteOverlayPath = Path.Combine(root, "BepInEx/plugins/ODT-SatelliteOverlay/SatelliteOverlay.Client.dll");
+if (File.Exists(satelliteOverlayPath))
+{
+    using var odt = AssemblyDefinition.ReadAssembly(satelliteOverlayPath);
+    var mini = odt.MainModule.GetType("SatelliteOverlay.Client.Plugin").Fields.Single(f => f.Name == "minimap").FieldType.Resolve();
+    var hud = mini.Fields.Single(f => f.Name == "hud").FieldType;
+    using var webOverlay = AssemblyDefinition.ReadAssembly(Path.Combine(root, "BepInEx/plugins/Anvil-WebOverlay/Anvil-WebOverlay.dll"));
+    Check(webOverlay.MainModule.GetType(hud.FullName).Methods.Any(m => m.Name == "Post" && m.ReturnType.FullName == "System.Void" &&
+        m.Parameters.Select(p => p.ParameterType.FullName).SequenceEqual(new[] { "System.String", "System.String" })),
+        "SatelliteOverlay HUD accepts the spectator channel");
+    Check(mini.Methods.Single(m => m.Name == "Update").Body.Instructions.Count(i => i.OpCode.Code == Mono.Cecil.Cil.Code.Call &&
+        i.Operand is MethodReference m && m.FullName == "System.Boolean SatelliteOverlay.Client.Game.RaidState::get_GameplayVisible()") == 1,
+        "Only the minimap's own visibility call is extended");
+    var inject = odt.MainModule.GetType("SatelliteOverlay.Client.Proxy.SatelliteProxy").Methods.Single(m => m.Name == "Inject");
+    Check(inject.ReturnType.FullName == "System.String" && inject.Parameters.Select(p => p.ParameterType.FullName)
+        .SequenceEqual(new[] { "System.String", "System.String" }), "SatelliteOverlay mini page accepts the display adapter");
+}
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name == "DynamicMaps"), "Solo discovery has no assembly dependency on DynamicMaps");
 string dynamicMapsPath = Path.Combine(root, "BepInEx/plugins/mpstark-dynamicmaps/DynamicMaps.dll");
 // Extra paths allow official and modified builds to be checked alongside the installed mod.
@@ -326,6 +346,8 @@ if (args.Length > 1 || File.Exists(fikaPath))
 Check(incompatibilities.Contains("com.chazut.raidspectator"), "Loader refuses concurrent legacy Raid Spectator installation");
 var killcamDep = entry.CustomAttributes.Single(a => a.AttributeType.Name == "BepInDependency" && (string)a.ConstructorArguments[0].Value == "com.maschine.Killcam");
 Check(Convert.ToInt32(killcamDep.ConstructorArguments[1].Value) == 2, "Killcam remains an optional dependency");
+var satelliteDep = entry.CustomAttributes.Single(a => a.AttributeType.Name == "BepInDependency" && (string)a.ConstructorArguments[0].Value == "com.odt.satelliteoverlay");
+Check(Convert.ToInt32(satelliteDep.ConstructorArguments[1].Value) == 2, "SatelliteOverlay remains an optional dependency");
 string killcamPath = Path.Combine(root, "BepInEx/plugins/maschine-Killcam.dll");
 if (File.Exists(killcamPath))
 {

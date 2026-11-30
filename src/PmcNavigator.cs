@@ -98,6 +98,10 @@ internal sealed class PmcNavigator
     internal static Func<Player, bool>? IsObservedBot;
     internal static bool IsBot(Player player) => player.IsAI || IsObservedBot?.Invoke(player) == true;
     internal static bool IsLivingBot(Player player) => IsLivingRemote(player) && IsBot(player);
+    internal static Player? EligibleTarget(GameWorld world, Player? followed, bool allowBots) =>
+        IsLivingRemote(followed) && (allowBots || !IsBot(followed!)) &&
+        ReferenceEquals(world.GetAlivePlayerByProfileID(followed!.ProfileId), followed) ? followed : null;
+
     internal static bool IsLivingRemote(Player? player) => player != null && !player.IsYourPlayer &&
         player.HealthController?.IsAlive == true && player.gameObject.activeInHierarchy && !string.IsNullOrEmpty(player.ProfileId);
 

@@ -19,6 +19,7 @@ namespace Horizon;
 [BepInDependency(KillcamBridge.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(BotDebugBridge.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency(DynamicMapsHooks.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency(SatelliteMinimap.PluginId, BepInDependency.DependencyFlags.SoftDependency)]
 [BepInIncompatibility("com.chazut.raidspectator")]
 public sealed partial class Plugin : BaseUnityPlugin
 {
@@ -56,6 +57,7 @@ public sealed partial class Plugin : BaseUnityPlugin
     private FikaBotFeed? _fikaFeed;
     private SpectatorMapHud? _mapHud;
     private DynamicMiniMapDrag? _mapDrag;
+    private SatelliteMinimap? _satelliteMap;
     private bool _botToolsEnabled = true; // Solo permits bot spectating; Fika sets this on camera attachment.
     private bool CanUseBotDebug => _botToolsEnabled && _botDebugReady && (_fika == null || _fika.IsHost());
     private bool CameraWatching => _cameraActive && (_fika != null || _session.Watching);
@@ -162,6 +164,15 @@ public sealed partial class Plugin : BaseUnityPlugin
                 }
                 catch (Exception e) { Logger.LogWarning("DynamicMaps spectator minimap unavailable: " + e.GetBaseException().Message); }
             }
+            if (Chainloader.PluginInfos.TryGetValue(SatelliteMinimap.PluginId, out var overlay))
+            {
+                try
+                {
+                    _satelliteMap = new SatelliteMinimap(overlay.Instance, _settings.SpectatorMinimapPosition, _physicsWarning);
+                    Logger.LogInfo("SatelliteOverlay spectator minimap ready.");
+                }
+                catch (Exception e) { Logger.LogWarning("SatelliteOverlay spectator minimap unavailable: " + e.GetBaseException().Message); }
+            }
             // Optional: allow F12 configuration without fighting over its mouse cursor.
             if (Chainloader.PluginInfos.TryGetValue("com.bepis.bepinex.configurationmanager", out var manager))
             {
@@ -203,6 +214,8 @@ public sealed partial class Plugin : BaseUnityPlugin
         }
         catch (Exception e)
         {
+            _satelliteMap?.Dispose();
+            _satelliteMap = null;
             _harmony.UnpatchSelf();
             BotDebugHooks.Remove();
             if (DynamicMapsHooks.Installed) DynamicMapsHooks.Remove();
@@ -219,7 +232,7 @@ public sealed partial class Plugin : BaseUnityPlugin
             return default;
         var camera = _camera.Camera;
         if (camera == null || !camera.isActiveAndEnabled) return default;
-        return (camera, DynamicMapsHooks.EligibleTarget(_world, FollowedActor, _botToolsEnabled));
+        return (camera, PmcNavigator.EligibleTarget(_world, FollowedActor, _botToolsEnabled));
     }
 
     private void Patch(Type type, string targetName, string prefixName)
@@ -414,7 +427,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void LateUpdate()
     {
-        if (!CameraWatching) { _mapDrag?.Restore(); return; }
+        if (!CameraWatching) { _mapDrag?.Restore(); _satelliteMap?.Restore(); return; }
         if (_mapHud != null && !_preparedEnd)
         {
             try { _mapHud.Update(_settings.DynamicMapsTracking.Value, Time.unscaledTime); }
@@ -446,6 +459,28 @@ public sealed partial class Plugin : BaseUnityPlugin
             transition = _navigator.Follow(_world, _camera, _settings.VisitDistance.Value, _botToolsEnabled && _settings.AutoSwitchOnDeath.Value);
             if (transition != FollowTransition.None)
                 Logger.LogInfo($"Follow target lost: {transition}, previous={previous}, autoSwitch={_settings.AutoSwitchOnDeath.Value}, target={_navigator.Caption}.");
+        }
+        if (_satelliteMap != null)
+        {
+            try
+            {
+                var camera = _camera.Camera;
+                if (!_settings.SatelliteMinimap.Value || _preparedEnd || _quitting || _world == null ||
+                    !ReferenceEquals(_world, Singleton<GameWorld>.Instance) || camera == null || !camera.isActiveAndEnabled)
+                    _satelliteMap.Restore();
+                else if (_satelliteMap.Due(Time.unscaledTime))
+                {
+                    var actor = PmcNavigator.EligibleTarget(_world, FollowedActor, _botToolsEnabled);
+                    _satelliteMap.Track(actor != null ? actor.Position : camera.transform.position,
+                        actor != null ? actor.Rotation.x : camera.transform.eulerAngles.y, _world.LocationId);
+                }
+            }
+            catch (Exception e)
+            {
+                _satelliteMap.Dispose();
+                _satelliteMap = null;
+                Logger.LogWarning("SatelliteOverlay spectator minimap disabled: " + e.GetBaseException().Message);
+            }
         }
         UpdateSpectatorAcoustics();
         if (_footsteps.Active)
@@ -489,6 +524,7 @@ public sealed partial class Plugin : BaseUnityPlugin
         // GameEnd derives profile playTime and its result callback from this clock. Do this only
         // once ending begins, so spectating never changes the live raid timer or bot timelines.
         _preparedEnd = true;
+        _satelliteMap?.Restore();
         ClearSpectatorAcoustics();
         _mapDrag?.Restore();
         _mapHud?.Restore();
@@ -508,6 +544,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void Reset(bool rollback = false)
     {
+        _satelliteMap?.Restore();
         ClearSpectatorAcoustics();
         _mapDrag?.Restore();
         _mapHud?.Restore();
@@ -697,7 +734,7 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void OnGUI()
     {
-        if (!CameraWatching || ConfigurationIsOpen()) { _mapDrag?.Cancel(); return; }
+        if (!CameraWatching || ConfigurationIsOpen()) { _mapDrag?.Cancel(); _satelliteMap?.CancelDrag(); return; }
         float scale = SpectatorInterface.Scale(Screen.height, _settings.AutomaticScale.Value, _settings.InterfaceScale.Value);
         if (_titleStyle == null || _interfaceScale != scale)
         {
@@ -729,7 +766,9 @@ public sealed partial class Plugin : BaseUnityPlugin
         if (_overlay.Mode == SpectatorOverlay.BotInfo) DrawBotLabels(scale);
         if (_botToolsEnabled && _settings.ShowBotList.Value) DrawBotList(scale);
         else _listPanel.Reset();
-        _mapDrag?.Handle(CameraMenu, (_menuOpen || _settings.ShowHelp.Value) && MainPanelRect(scale).Contains(Event.current.mousePosition));
+        bool panelUnderMouse = (_menuOpen || _settings.ShowHelp.Value) && MainPanelRect(scale).Contains(Event.current.mousePosition);
+        _mapDrag?.Handle(CameraMenu, panelUnderMouse);
+        _satelliteMap?.HandleDrag(CameraMenu && !panelUnderMouse);
         if (!_menuOpen && !_settings.ShowHelp.Value) return;
         float marginX = 16 * scale, marginY = 20 * scale;
         float width = Mathf.Max(1, Mathf.Min((_menuOpen ? 400 : 330) * scale, Screen.width - marginX * 2));
@@ -800,6 +839,8 @@ public sealed partial class Plugin : BaseUnityPlugin
             _settings.HideExtractedWeapon.Value = GUILayout.Toggle(_settings.HideExtractedWeapon.Value, "Hide my weapon after extraction", _toggleStyle);
             if (DynamicMapsHooks.Installed)
                 _settings.DynamicMapsTracking.Value = GUILayout.Toggle(_settings.DynamicMapsTracking.Value, "Track spectator on DynamicMaps", _toggleStyle);
+            if (_satelliteMap != null)
+                _settings.SatelliteMinimap.Value = GUILayout.Toggle(_settings.SatelliteMinimap.Value, "Use SatelliteOverlay minimap", _toggleStyle);
             GUILayout.Label(ZoomHint, _textStyle);
             _settings.UseSpectatorFov.Value = GUILayout.Toggle(_settings.UseSpectatorFov.Value, "Override spectator FOV", _toggleStyle);
             if (_settings.UseSpectatorFov.Value)
@@ -884,6 +925,8 @@ public sealed partial class Plugin : BaseUnityPlugin
 
     private void OnDestroy()
     {
+        _satelliteMap?.Dispose();
+        _satelliteMap = null;
         _fikaFeed?.Dispose();
         _fikaFeed = null;
         if (!_quitting && _session.Watching && _game != null) LeaveRaid("plugin-unload");

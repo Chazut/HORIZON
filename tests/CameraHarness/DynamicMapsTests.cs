@@ -19,7 +19,7 @@ internal static class DynamicMapsTests
         Player? followed = null;
         bool tracking = false, allowBots = true;
         Func<IPlayer, (Camera?, Player?)> observer = marker => tracking && ReferenceEquals(marker, local)
-            ? (camera, DynamicMapsHooks.EligibleTarget(world, followed, allowBots)) : default;
+            ? (camera, PmcNavigator.EligibleTarget(world, followed, allowBots)) : default;
         var hooks = typeof(DynamicMapsHooks);
         const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
         var provider = hooks.GetField("_observer", flags)!;

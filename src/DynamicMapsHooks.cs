@@ -55,10 +55,6 @@ internal static class DynamicMapsHooks
         Patches.UnpatchSelf();
     }
 
-    internal static Player? EligibleTarget(GameWorld world, Player? followed, bool allowBots) =>
-        PmcNavigator.IsLivingRemote(followed) && (allowBots || !PmcNavigator.IsBot(followed!)) &&
-        ReferenceEquals(world.GetAlivePlayerByProfileID(followed!.ProfileId), followed) ? followed : null;
-
     private static Vector3 Position(IPlayer player)
     {
         var (camera, actor) = _observer?.Invoke(player) ?? default;
