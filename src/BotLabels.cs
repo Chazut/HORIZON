@@ -18,6 +18,7 @@ internal sealed class BotLabels
     private ulong _rows;
     private readonly int[] _displayOrder = new int[BotInfoRows.Count];
     private readonly string?[] _values = new string?[BotInfoRows.Count];
+    internal bool ShowWithdrawalReason { get; set; } = true;
     private int _cursor;
     private bool _failed;
     private bool _valueFailed;
@@ -165,7 +166,8 @@ internal sealed class BotLabels
             string below = (fields & BotLabelFields.Action) == 0 ? "" : map.Action;
             if (below == "Ghost" && (fields & BotLabelFields.Ghost) != 0 && sample.Behavior.ghost)
                 Set(BotLabelFields.Ghost, null); // The filtered caption already retains the independent Ghost field.
-            if ((fields & BotLabelFields.Action) != 0 && map.Context.Length > 0)
+            if ((fields & BotLabelFields.Action) != 0 && map.Context.Length > 0
+                && (ShowWithdrawalReason || !map.Action.StartsWith("Breaking contact", StringComparison.Ordinal)))
                 below = below.Length == 0 ? map.Context : below + "\n" + map.Context;
             string above = (fields & BotLabelFields.SquadTactic) != 0 ? map.Tactic : "";
             // The original default put both fields on line four. Place those around

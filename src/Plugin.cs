@@ -425,7 +425,10 @@ public sealed partial class Plugin : BaseUnityPlugin
         if (_botToolsEnabled && _settings.ShowBotList.Value && _fika != null && !_fika.IsHost())
             _fikaFeed?.PollRoster(_roster, world, Time.unscaledTime);
         if (_overlay.Mode == SpectatorOverlay.BotInfo && _camera.Camera != null)
+        {
+            _labels.ShowWithdrawalReason = _settings.ShowWithdrawalReason.Value;
             _labels.Update(_roster, world, _camera.Camera, Time.unscaledTime, _settings.EffectiveLabelDistance, _settings.ShowOccludedBots.Value, _settings.VisibleLabelFields, FollowedActor, _settings.LabelRows);
+        }
     }
 
     private void LateUpdate()
@@ -892,6 +895,7 @@ public sealed partial class Plugin : BaseUnityPlugin
                 if (_botToolsEnabled)
                 {
                     _settings.ShowLootPickups.Value = GUILayout.Toggle(_settings.ShowLootPickups.Value, "Animate bot loot pickups", _toggleStyle);
+                    _settings.ShowWithdrawalReason.Value = GUILayout.Toggle(_settings.ShowWithdrawalReason.Value, "Show COMET withdrawal reason", _toggleStyle);
                     _settings.ActionsOnlyWhenFollowing.Value = GUILayout.Toggle(_settings.ActionsOnlyWhenFollowing.Value, "Show actions only for the followed bot", _toggleStyle);
                 }
                 _settings.ShowOccludedBots.Value = GUILayout.Toggle(_settings.ShowOccludedBots.Value, "Show labels through scenery", _toggleStyle);

@@ -18,6 +18,8 @@ internal sealed class OptionalBotData
     private MethodInfo? _orbitObjective, _orbitDormant;
     private FieldInfo? _qbLiveAssignment;
     private Func<string, string>? _cometCurrent, _cometCrossfire, _cometPostCombat;
+    private Func<string, string>? _withdrawalReason;
+    private Func<string, bool>? _withdrawalZigzag;
     private bool _lootingBots;
     private SatelliteBotActions? _satellite;
     private Func<object?>? _mainObjectives;
@@ -48,6 +50,10 @@ internal sealed class OptionalBotData
             var comet = assembly.GetType("Comet.Api.Decisions");
             if (comet != null)
             {
+                _withdrawalReason = StringReader(comet, "GetWithdrawalReason");
+                var weave = comet.GetMethod("IsWithdrawalZigzag", new[] { typeof(string) });
+                if (weave?.ReturnType == typeof(bool) && weave.IsStatic)
+                    _withdrawalZigzag = (Func<string, bool>)weave.CreateDelegate(typeof(Func<string, bool>));
                 _cometCurrent = StringReader(comet, "GetCurrentDecision");
                 _cometCrossfire = StringReader(comet, "GetCrossfireDecision");
                 _cometPostCombat = StringReader(comet, "GetPostCombatDecision");
@@ -105,6 +111,8 @@ internal sealed class OptionalBotData
             {
                 var lines = _satellite.Read(player, world, out bool ghost);
                 var identity = ReadBot(player, world, fields & BotLabelFields.Personality);
+                var retreat = Withdrawal(player.ProfileId, fields, ghost, lines.Tactic);
+                lines = retreat ?? lines;
                 return new BotLabelSample((identity.personality, lines.Action, ghost), map: lines);
             }
             catch (Exception e)
@@ -112,7 +120,22 @@ internal sealed class OptionalBotData
                 if (_warnings.Add("Satellite map labels")) _warning("Satellite map labels unavailable for this sample: " + e.GetBaseException().Message);
             }
         }
-        return new BotLabelSample(ReadBot(player, world, fields));
+        var native = ReadBot(player, world, fields);
+        return new BotLabelSample(native, map: Withdrawal(player.ProfileId, fields, native.ghost, ""));
+    }
+
+    private MapBotLines? Withdrawal(string profileId, BotLabelFields fields, bool ghost, string tactic)
+    {
+        if (ghost || (fields & BotLabelFields.Action) == 0 || _withdrawalReason == null) return null;
+        string? reason = _withdrawalReason(profileId) switch
+        {
+            "last-squadmate-down" => "Last squadmate down", "squadmate-down" => "Squadmate down",
+            "outnumbered" => "Outnumbered", "low-usable-ammo" => "Low on ammo", "no-suitable-meds" => "No suitable meds",
+            "extracting" => "Extracting", "valuable-cargo" => "Valuable loot", "wounded" => "Wounded",
+            "unaware-scav" => "Unaware scav", _ => null
+        };
+        if (reason == null) return null;
+        return new MapBotLines(tactic, _withdrawalZigzag?.Invoke(profileId) == true ? "Breaking contact · Zigzag" : "Breaking contact", reason);
     }
 
     public (string personality, string action, bool ghost) ReadBot(Player player, GameWorld world, BotLabelFields fields = BotLabelFields.All)

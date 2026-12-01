@@ -32,6 +32,7 @@ internal sealed class SpectatorSettings
             return fields;
         }
     }
+    public ConfigEntry<bool> ShowWithdrawalReason { get; }
     public ConfigEntry<bool> ActionsOnlyWhenFollowing { get; }
     public ConfigEntry<bool> UseFikaSelection { get; }
     public ConfigEntry<bool> HideExtractedWeapon { get; }
@@ -129,6 +130,7 @@ internal sealed class SpectatorSettings
                 LabelRows = BotInfoRows.Set(LabelRows, index, line.Value);
                 line.SettingChanged += (_, __) => LabelRows = BotInfoRows.Set(LabelRows, index, line.Value);
             }
+            ShowWithdrawalReason = config.Bind("Interface", "Show COMET withdrawal reason", true, "Show why the bot broke contact below its action.");
             ActionsOnlyWhenFollowing = config.Bind("Interface", "Show actions only for followed bot", false, "Hide action lines for other bots. In free camera this hides all bot actions. Other label details stay visible.");
             VisitDistance = config.Bind("General", "Camera visit distance", 2.5f, new ConfigDescription("Distance in metres from a selected bot when visiting or following. Nearby walls shorten this distance.", new AcceptableValueRange<float>(1f, 10f)));
             ShowHelp = config.Bind("General", "Show spectator help", true, "Show the small HORIZON panel while moving the camera. The spectator menu remains accessible when hidden.");

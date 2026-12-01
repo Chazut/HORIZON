@@ -68,6 +68,18 @@ internal static class SatelliteBotTests
         host.Bind(new[] { typeof(World).Assembly }, false);
         check(host.ReadLabel(player, world, BotLabelFields.Actions).Map?.Tactic == "Squad assault" &&
             host.ReadLabel(player, world, BotLabelFields.Health).Map == null, "F3 binds the optional reader only for action fields");
+        Comet.Api.Decisions.Withdrawal = "last-squadmate-down";
+        Comet.Api.Decisions.Weaving = true;
+        var withdraw = host.ReadLabel(player, world, BotLabelFields.Actions).Map!.Value;
+        var remote = MapBotLines.FromWire(withdraw.ToWire())!.Value;
+        check(remote.Action == "Breaking contact · Zigzag" && remote.Context == "Last squadmate down" && remote.Tactic == "Squad assault",
+            "withdrawal, confirmed movement and current squad role survive the host packet");
+        check(host.ReadLabel(player, world, BotLabelFields.SquadTactic).Map?.Context != "Last squadmate down", "action visibility respected");
+        dot.Ghost = true;
+        check(host.ReadLabel(player, world, BotLabelFields.Actions).Map?.Context != "Last squadmate down", "ghost does not inherit retreat");
+        dot.Ghost = false;
+        Comet.Api.Decisions.Withdrawal = "";
+        Comet.Api.Decisions.Weaving = false;
         role.Sub = "declined";
         check(Read().Tactic == "" && Read().Context == "", "Declined tactic and obsolete assault reason are hidden");
         role.Sub = null;

@@ -86,6 +86,10 @@ namespace Comet.Api
     public static class Decisions
     {
         public static string Current = "", Crossfire = "", Recovery = "";
+        public static string Withdrawal = "";
+        public static bool Weaving;
+        public static string GetWithdrawalReason(string id) => Withdrawal;
+        public static bool IsWithdrawalZigzag(string id) => Weaving;
         public static string GetCurrentDecision(string id) => Current;
         public static string GetCrossfireDecision(string id) => Crossfire;
         public static string GetPostCombatDecision(string id) => Recovery;
