@@ -118,7 +118,7 @@ internal sealed class BotLabels
         if ((fields & BotLabelFields.Name) != 0) Set(BotLabelFields.Name, bot.Name);
         if ((fields & BotLabelFields.PmcLevel) != 0 && player.Profile?.Info is { Level: > 0 } info &&
             info.Settings?.Role is WildSpawnType.pmcBEAR or WildSpawnType.pmcUSEC)
-            Set(BotLabelFields.PmcLevel, $"Lv. {info.Level}");
+            Set(BotLabelFields.PmcLevel, info.Level.ToString());
         var kindFields = fields & (BotLabelFields.Type | BotLabelFields.RoleDetail);
         if (kindFields != 0)
         {

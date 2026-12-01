@@ -284,7 +284,7 @@ internal static class BotInfoTests
         var expected = new (BotLabelFields field, string text)[]
         {
             (BotLabelFields.Name, "Alpha"), (BotLabelFields.Type, "PMC"), (BotLabelFields.RoleDetail, "USEC"),
-            (BotLabelFields.PmcLevel, "Lv. 37"),
+            (BotLabelFields.PmcLevel, "37"),
             (BotLabelFields.Distance, "20 m"), (BotLabelFields.Personality, "Rat"), (BotLabelFields.Difficulty, "Difficulty: hard"),
             (BotLabelFields.Health, "Health: 225/440"), (BotLabelFields.CarriedValue, $"Loot value (carried): {1234d:N0} RUB"),
             (BotLabelFields.Ghost, "Ghost"), (BotLabelFields.Action, action)
@@ -294,7 +294,7 @@ internal static class BotInfoTests
             check(Caption(field) == text, $"Only {field} selected gives a single clean caption");
             check(!Caption(BotLabelFields.All & ~field).Contains(text), $"Hiding {field} removes it independently");
         }
-        var defaults = $"Alpha | Lv. 37 | PMC / USEC | Rat | 20 m | Difficulty: hard\nHealth: 225/440\nLoot value (carried): {1234d:N0} RUB\nGhost | COMET: Reload";
+        var defaults = $"Alpha | 37 | PMC / USEC | Rat | 20 m | Difficulty: hard\nHealth: 225/440\nLoot value (carried): {1234d:N0} RUB\nGhost | COMET: Reload";
         check(Caption(BotLabelFields.All) == defaults, "All fields preserve the original label order, separators and units");
         foreach (var role in new[] { WildSpawnType.assault, WildSpawnType.pmcBot, WildSpawnType.boss, WildSpawnType.follower })
         {
@@ -302,7 +302,7 @@ internal static class BotInfoTests
             check(Caption(BotLabelFields.PmcLevel) == "", $"{role} never shows a PMC level");
         }
         player.Profile.Info.Settings.Role = WildSpawnType.pmcBEAR;
-        check(Caption(BotLabelFields.Name | BotLabelFields.PmcLevel) == "Alpha | Lv. 37", "BEAR level appears next to the name");
+        check(Caption(BotLabelFields.Name | BotLabelFields.PmcLevel) == "Alpha | 37", "BEAR level appears next to the name");
         player.Profile.Info.Level = 0;
         check(Caption(BotLabelFields.PmcLevel) == "", "Unknown PMC level has no placeholder");
         player.Profile.Info.Settings.Role = WildSpawnType.pmcUSEC;

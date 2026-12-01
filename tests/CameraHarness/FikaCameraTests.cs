@@ -134,7 +134,7 @@ internal static class FikaCameraTests
         Refresh(5, null);
         var human = roster.Labels.Single(p => p.Human);
         var ai = roster.Bots.Single();
-        check(ai.Label.Contains("Lv. 28") && !human.Label.Contains("Lv."), "Observed Fika PMCs show their replicated level and human teammates never do");
+        check(ai.Label.StartsWith(ai.Name + " | 28 | ") && !human.Label.Contains(" | 45 | "), "Observed Fika PMCs show their replicated level and human teammates never do");
         check(human.Label == "Teammate | Player | 6 m\nHealth: 350/440" && samples == 1, "Freecam human label uses replicated health without asking the host for AI data");
         Refresh(6, teammate);
         check(ai.Label.Contains("20 m") && human.Label.Contains("0 m"), "Both labels measure from the followed actor");
