@@ -108,8 +108,10 @@ internal sealed class ClientActions
             query = new Query { BotId = bot, Ticket = entry.Ticket };
         }
         var value = entry.Value;
-        return entry.ValidUntil > now ? new BotLabelSample((value.Personality, value.Action, value.Ghost),
-            true, value.Health, value.Value) : Unavailable;
+        if (entry.ValidUntil <= now) return Unavailable;
+        var map = MapBotLines.FromWire(value.Action);
+        return new BotLabelSample((value.Personality, map?.Action ?? value.Action, value.Ghost),
+            true, value.Health, value.Value, map);
     }
 
     internal (bool known, int? id) Squad(int bot, string profile) =>

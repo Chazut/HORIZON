@@ -5,6 +5,11 @@ using Terkoiz.Freecam;
 using UnityEngine;
 
 int count = 0;
+if (args is ["--satellite-samples", var sampleFile])
+{
+    Satellite.Client.SatelliteBotTests.Compare(sampleFile);
+    return;
+}
 void Check(bool value, string description) { if (!value) throw new Exception(description); count++; }
 FreecamBridge.BindSolo(typeof(FreecamPlugin));
 var bridge = new FreecamBridge();
@@ -431,6 +436,7 @@ try { BotDebugHooks.DistanceTranspiler(new[] { transformCall }).ToArray(); throw
 catch (InvalidOperationException) { count++; }
 
 BotInfoTests.Run(Check);
+Satellite.Client.SatelliteBotTests.Run(Check);
 AcousticRoomTests.Run(Check);
 FikaCameraTests.Run(Check);
 DynamicMapsTests.Run(Check);

@@ -19,6 +19,8 @@ internal sealed class OptionalBotData
     private FieldInfo? _qbLiveAssignment;
     private Func<string, string>? _cometCurrent, _cometCrossfire, _cometPostCombat;
     private bool _lootingBots;
+    private SatelliteBotActions? _satellite;
+    private Func<object?>? _mainObjectives;
 
     public OptionalBotData(Action<string> warning) => _warning = warning;
 
@@ -38,7 +40,11 @@ internal sealed class OptionalBotData
             {
                 _orbitObjective = orbit.GetMethod("GetBotObjective", new[] { typeof(string) });
                 _orbitDormant = orbit.GetMethod("IsBotDormant", new[] { typeof(string) });
+                if (orbit.GetMethod("GetMainObjectivesSnapshot", Type.EmptyTypes) is MethodInfo main)
+                    _mainObjectives = (Func<object?>)main.CreateDelegate(typeof(Func<object?>));
             }
+            if (assembly.GetType("Satellite.Client.Brains") != null) _satellite = new SatelliteBotActions(assembly);
+            if (_satellite != null) _satellite.MainObjectives = _mainObjectives;
             var comet = assembly.GetType("Comet.Api.Decisions");
             if (comet != null)
             {
@@ -89,7 +95,25 @@ internal sealed class OptionalBotData
         }
     }
 
-    public string Description => $"SAIN={_sainBot != null}, ORBIT={_orbitObjective != null}, COMET={_cometCurrent != null}, QB={_qbMonitor != null || _qbObjective != null}, LB={_lootingBots}";
+    public string Description => $"SAIN={_sainBot != null}, ORBIT={_orbitObjective != null}, COMET={_cometCurrent != null}, QB={_qbMonitor != null || _qbObjective != null}, LB={_lootingBots}, Satellite map labels={_satellite != null}";
+
+    internal BotLabelSample ReadLabel(Player player, GameWorld world, BotLabelFields fields)
+    {
+        if (_satellite != null && (fields & BotLabelFields.Actions) != 0)
+        {
+            try
+            {
+                var lines = _satellite.Read(player, world, out bool ghost);
+                var identity = ReadBot(player, world, fields & BotLabelFields.Personality);
+                return new BotLabelSample((identity.personality, lines.Action, ghost), map: lines);
+            }
+            catch (Exception e)
+            {
+                if (_warnings.Add("Satellite map labels")) _warning("Satellite map labels unavailable for this sample: " + e.GetBaseException().Message);
+            }
+        }
+        return new BotLabelSample(ReadBot(player, world, fields));
+    }
 
     public (string personality, string action, bool ghost) ReadBot(Player player, GameWorld world, BotLabelFields fields = BotLabelFields.All)
     {
@@ -171,5 +195,9 @@ internal sealed class OptionalBotData
         return BotPresentation.HasDecision(action) ? "QB:" + action : fallback;
     }
 
-    public void Clear() => _warnings.Clear();
+    public void Clear()
+    {
+        _warnings.Clear();
+        _satellite?.Clear();
+    }
 }

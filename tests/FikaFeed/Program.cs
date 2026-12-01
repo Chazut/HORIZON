@@ -26,6 +26,10 @@ AssemblyLoadContext.Default.Resolving += (context, name) =>
     return null;
 };
 var cache = new ClientActions();
+var squadLines = new Horizon.MapBotLines("Squad assault", "Moving to cover", "Target is reloading");
+var squadCopy = Horizon.MapBotLines.FromWire(squadLines.ToWire());
+Check(squadCopy?.Tactic == squadLines.Tactic && squadCopy?.Context == squadLines.Context && squadCopy?.Action == squadLines.Action,
+    "A simultaneous tactic, action and target context all survive the Fika encoding");
 bool modInstalled = false, extracted = false, alive = true, allowBots = true;
 int ignored = 0, replies = 0, otherPackets = 0, queries = 0;
 float now = 1;
@@ -102,14 +106,17 @@ try
     Check(first.FromHost && first.Behavior == ("Rat", action, false) && first.Value == 51000d &&
         first.Health == (395f, 440f), "initial host label including health and loot");
     var old = lastReply;
-    action = "ORBIT: Moving to extraction"; ghost = true;
+    var lines = new Horizon.MapBotLines("", "Exfil (Moving)", "All objectives done");
+    action = lines.ToWire(); ghost = true;
     alive = true; extracted = true;
     Request(2.2f);
     WaitFor(() => replies == 2, "extracted spectator received updated action");
     cache.Receive(old, now);
     var second = cache.Read(42, profile, now, out _);
     Check(cache.Squad(42, profile) == (true, (int?)null), "authoritative transition from squad zero to solo");
-    Check(second.FromHost && second.Behavior == ("Rat", action, true) && second.Value == 0d &&
+    Check(second.Map?.Context == lines.Context && second.Map?.Action == lines.Action && first.Map == null,
+        "Satellite label lines and legacy actions share the existing packet format");
+    Check(second.FromHost && second.Behavior == ("Rat", lines.Action, true) && second.Value == 0d &&
         second.Health == (200f, 440f), "updated label survives out-of-order replies");
     extracted = false;
     Request(5.4f);

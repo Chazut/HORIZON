@@ -151,7 +151,21 @@ internal sealed class BotLabels
         if ((fields & BotLabelFields.Ghost) != 0 && sample.Behavior.ghost) Set(BotLabelFields.Ghost, "Ghost");
         bot.LabelWithoutAction = RenderRows();
         string? action = sample.Behavior.action;
-        if (!string.IsNullOrEmpty(action) && (fields & ActionField(action!)) != 0)
+        if (sample.Map is MapBotLines map)
+        {
+            string below = (fields & BotLabelFields.Action) == 0 ? "" : map.Action;
+            if (below == "Ghost" && (fields & BotLabelFields.Ghost) != 0 && sample.Behavior.ghost)
+                Set(BotLabelFields.Ghost, null); // The filtered caption already retains the independent Ghost field.
+            if ((fields & BotLabelFields.Action) != 0 && map.Context.Length > 0)
+                below = below.Length == 0 ? map.Context : below + "\n" + map.Context;
+            string above = (fields & BotLabelFields.SquadTactic) != 0 ? map.Tactic : "";
+            // The original default put both fields on line four. Place those around
+            // the name like the map; explicit F3 row assignments still take priority.
+            if (!OnDefaultRow(BotLabelFields.SquadTactic)) { Set(BotLabelFields.SquadTactic, above); above = ""; }
+            if (!OnDefaultRow(BotLabelFields.Action)) { Set(BotLabelFields.Action, below); below = ""; }
+            bot.Label = RenderRows(above, below);
+        }
+        else if (!string.IsNullOrEmpty(action) && (fields & ActionField(action!)) != 0)
         {
             Set(ActionField(action!), action);
             bot.Label = RenderRows();
@@ -162,10 +176,17 @@ internal sealed class BotLabels
 
     private void Set(BotLabelFields field, string? value) => _values[BotInfoRows.Index(field)] = value;
 
-    private string RenderRows()
+    private bool OnDefaultRow(BotLabelFields field)
+    {
+        int index = BotInfoRows.Index(field);
+        return BotInfoRows.Get(_rows, index) == BotInfoRows.Get(BotInfoRows.Defaults, index);
+    }
+
+    private string RenderRows(string above = "", string below = "")
     {
         _text.Clear();
         int previousLine = 0;
+        int nameLine = BotInfoRows.Get(_rows, BotInfoRows.Index(BotLabelFields.Name));
         var previousField = BotLabelFields.None;
         foreach (int index in _displayOrder)
         {
@@ -173,17 +194,28 @@ internal sealed class BotLabels
             if (string.IsNullOrEmpty(value)) continue;
             int line = BotInfoRows.Get(_rows, index);
             var field = (BotLabelFields)(1 << index);
-            if (previousLine != 0)
+            if (line != previousLine)
             {
-                if (line != previousLine) _text.Append('\n');
-                else if (previousField == BotLabelFields.Type && field == BotLabelFields.RoleDetail) _text.Append(" / ");
-                else _text.Append(" | ");
+                if (line >= nameLine && above.Length > 0) { AppendRow(above); above = ""; }
+                if (line > nameLine && below.Length > 0) { AppendRow(below); below = ""; }
+                if (_text.Length > 0) _text.Append('\n');
             }
+            else if (previousField == BotLabelFields.Type && field == BotLabelFields.RoleDetail) _text.Append(" / ");
+            else _text.Append(" | ");
             _text.Append(value);
             previousLine = line;
             previousField = field;
         }
+        AppendRow(above);
+        AppendRow(below);
         return _text.ToString();
+    }
+
+    private void AppendRow(string text)
+    {
+        if (text.Length == 0) return;
+        if (_text.Length > 0) _text.Append('\n');
+        _text.Append(text);
     }
 
     // The Fika feed carries the same resolved action string as solo. Squad roles occupy

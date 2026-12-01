@@ -174,6 +174,32 @@ Check(plugin.Name.Name == "HORIZON", "Plugin assembly uses the HORIZON name");
 Check(!plugin.MainModule.AssemblyReferences.Any(a => a.Name is "SatelliteOverlay.Client" or "Anvil-WebOverlay" or "Satellite.Client"),
     "HORIZON loads without the Satellite mods");
 Check(plugin.MainModule.Resources.Any(r => r.Name == "Horizon.SatelliteMinimap.js"), "Spectator minimap adapter is packaged");
+var satelliteClientPath = Path.Combine(root, "BepInEx/plugins/Satellite/Satellite.Client.dll");
+if (File.Exists(satelliteClientPath))
+{
+    using var satelliteClient = AssemblyDefinition.ReadAssembly(satelliteClientPath);
+    var module = satelliteClient.MainModule;
+    var worldType = module.GetType("Satellite.Client.World");
+    var dotType = worldType.NestedTypes.Single(t => t.Name == "Dot");
+    var brains = module.GetType("Satellite.Client.Brains");
+    var roleType = brains.NestedTypes.Single(t => t.Name == "Squad");
+    var players = worldType.Fields.Single(f => f.IsStatic && f.Name == "Players").FieldType as GenericInstanceType;
+    Check(players?.ElementType.FullName == "System.Collections.Generic.Dictionary`2" &&
+        players.GenericArguments.Select(t => t.FullName).SequenceEqual(new[] { "EFT.Player", dotType.FullName }),
+        "Satellite live markers are keyed by the in-raid player");
+    foreach (var (name, type) in new[] { ("_world", "EFT.GameWorld"), ("BrainsOff", "System.Boolean"), ("Watched", "System.Boolean") })
+        Check(worldType.Fields.Any(f => f.IsStatic && f.Name == name && f.FieldType.GetElementType().FullName == type), "Satellite.World." + name);
+    foreach (var name in new[] { "Layer", "Decision", "Tactic", "Leaving", "Objective", "ObjectiveBy", "Ghost", "Squad" })
+        Check(dotType.Fields.Any(f => f.Name == name && f.IsPublic), "Satellite.Dot." + name);
+    foreach (var name in new[] { "Role", "State", "Feature", "Applied", "Ended", "Sub", "AssaultReason" })
+        Check(roleType.Fields.Any(f => f.Name == name && f.IsPublic), "Satellite.Squad." + name);
+    foreach (var (name, result, input) in new[] {
+        ("Mods", "System.String[]", ""), ("SquadOf", roleType.FullName, "System.String"),
+        ("Decision", "System.String", "EFT.Player,EFT.BotOwner"), ("Ghost", "System.Boolean", "System.String"),
+        ("Tactic", "System.String", "System.String"), ("Leaving", "System.String", "System.String"), ("Objective", "System.String", "System.String") })
+        Check(brains.Methods.Any(m => m.IsStatic && m.Name == name && m.ReturnType.FullName == result &&
+            string.Join(",", m.Parameters.Select(p => p.ParameterType.FullName)) == input), "Satellite.Brains." + name);
+}
 var satelliteOverlayPath = Path.Combine(root, "BepInEx/plugins/ODT-SatelliteOverlay/SatelliteOverlay.Client.dll");
 if (File.Exists(satelliteOverlayPath))
 {

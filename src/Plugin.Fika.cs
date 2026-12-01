@@ -16,13 +16,14 @@ public sealed partial class Plugin
     private (string, string, bool) ReadAuthorityLabel(Player bot, GameWorld world)
     {
         BindBotInformation();
-        return _botData.ReadBot(bot, world);
+        var sample = _botData.ReadLabel(bot, world, BotLabelFields.Behavior);
+        return (sample.Behavior.personality, sample.Map?.ToWire() ?? sample.Behavior.action, sample.Behavior.ghost);
     }
 
     private BotLabelSample ReadBotLabel(Player bot, GameWorld world, BotLabelFields fields) =>
         _fika != null && !_fika.IsHost()
             ? _fikaFeed?.ReadRemote(bot, world) ?? new BotLabelSample(("", "Host action unavailable", false))
-            : new BotLabelSample(_botData.ReadBot(bot, world, fields));
+            : _botData.ReadLabel(bot, world, fields);
 
     private void InstallFikaCamera()
     {

@@ -34,7 +34,7 @@ public sealed partial class Plugin
         // Awake can run before COMET/ORBIT/QB. Resolve optional plugins at spectator entry,
         // after the loader has completed, without imposing new plugin dependencies.
         bool lb = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("me.skwizzy.lootingbots");
-        foreach (string id in new[] { "me.sol.sain", "com.chazut.orbit", "com.chazut.comet", "com.danw.questingbots", "me.skwizzy.lootingbots" })
+        foreach (string id in new[] { "me.sol.sain", "com.chazut.orbit", "com.chazut.comet", "com.danw.questingbots", "me.skwizzy.lootingbots", "com.fums.satellite" })
         {
             if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue(id, out var plugin)) continue;
             try { _botData.Bind(new[] { plugin.Instance.GetType().Assembly }, lb); }

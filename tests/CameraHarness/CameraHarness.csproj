@@ -22,6 +22,7 @@
     <Compile Include="../../src/BotNames*.cs" Link="Production/%(Filename)%(Extension)" />
     <Compile Include="../../src/BotRoster.cs" Link="Production/BotRoster.cs" />
     <Compile Include="../../src/OptionalBotData.cs" Link="Production/OptionalBotData.cs" />
+    <Compile Include="../../src/SatelliteBotActions.cs" Link="Production/SatelliteBotActions.cs" />
     <Compile Include="../../src/BotLabels.cs" Link="Production/BotLabels.cs" />
     <Compile Include="../../src/BotLabelSample.cs" Link="Production/BotLabelSample.cs" />
     <Compile Include="../../src/BehaviorOwnership.cs" Link="Production/BehaviorOwnership.cs" />

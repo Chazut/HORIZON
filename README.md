@@ -59,6 +59,8 @@ Open **Bot info fields** in the spectator menu to choose what each label shows. 
 
 In Fika, other living players get a label with their name and health. Labels show distance in metres from the free camera or from the player or bot you are following. **Show player labels** and **Show distance on labels** are both on by default. All bot actions are visible by default. Enable **Show actions only for followed bot** to hide action lines on the other labels. In freecam that filter hides every action line.
 
+With Satellite installed in solo or on the Fika raid host, F3 uses the action labels from its live map. The default layout puts the active squad tactic above the name and the current action directly below it. A third line can explain the action, such as why a squad is extracting. **Current action** and **COMET squad tactics** can be toggled separately. Custom row assignments still apply. Without Satellite, F3 reads the available AI mods directly.
+
 Labels have a transparent background and outlined text. They show through scenery at any distance while the bot is on screen. Use the spectator menu or F12 to limit their range, require line of sight, or choose **BotDebug** or **Off**.
 
 Carried value estimates the entire equipped inventory, including gear and item stacks, using handbook prices. It is refreshed every five seconds; it is not profit earned during the raid. No Raid Review installation is needed.

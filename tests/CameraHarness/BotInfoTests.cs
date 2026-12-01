@@ -267,11 +267,12 @@ internal static class BotInfoTests
         roster.Refresh(world, 0);
         var bot = roster.Bots.Single();
         string action = "COMET: Reload";
+        MapBotLines? map = null;
         int hostReads = 0;
         var labels = new BotLabels((_, _, _) =>
         {
             hostReads++;
-            return new BotLabelSample(("Rat", action, true), true, (225f, 440f), 1234d);
+            return new BotLabelSample(("Rat", action, true), true, (225f, 440f), 1234d, map);
         }, _ => { });
         int tick = 0;
         string Caption(BotLabelFields fields)
@@ -313,6 +314,16 @@ internal static class BotInfoTests
         check(Caption(BotLabelFields.Ghost | BotLabelFields.Action) == "Ghost | COMET: Reload"
             && BotLabels.Caption(bot, true, null) == "Ghost", "Ghost status can remain visible when an action is filtered out");
 
+        map = new MapBotLines("Squad assault", "Moving to cover", "Target is reloading");
+        check(Caption(BotLabelFields.Name | BotLabelFields.Actions) == "Squad assault\nAlpha\nMoving to cover\nTarget is reloading"
+            && BotLabels.Caption(bot, true, null) == "Alpha", "Live map lines surround the name and respect followed-only filtering");
+        check(Caption(BotLabelFields.SquadTactic) == "Squad assault" && Caption(BotLabelFields.Action) == "Moving to cover\nTarget is reloading",
+            "Map role and action are independently selectable");
+        labels.Update(roster, world, camera, ++tick, 0, true, BotLabelFields.Name | BotLabelFields.Actions, null, custom);
+        check(bot.Label == "Moving to cover\nTarget is reloading\nSquad assault\nAlpha", "Custom action row takes priority over default map placement");
+        map = new MapBotLines("", "Ghost", "");
+        check(Caption(BotLabelFields.Ghost | BotLabelFields.Actions) == "Ghost" && BotLabels.Caption(bot, true, null) == "Ghost",
+            "Ghost status appears once and survives filtering");
         var inventory = player.Inventory ?? throw new InvalidOperationException("Expected the test bot to have an inventory");
         int inventoryReads = inventory.Reads;
         var local = new BotLabels((_, _, _) => new BotLabelSample(("", "SAIN: Seek Cover", false)), _ => { });
