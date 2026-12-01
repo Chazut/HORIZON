@@ -1,9 +1,40 @@
 using EFT;
 
+namespace EFT
+{
+    public interface IItemRelatedView { }
+    public interface IAddHandler : IItemRelatedView { void OnItemAdded(InventoryLogic.AddItemEventArgs e); }
+    public interface IRemoveHandler : IItemRelatedView { void OnItemRemoved(InventoryLogic.RemoveItemEventArgs e); }
+}
 namespace EFT.InventoryLogic
 {
     public enum EPlayerItems { Equipment }
-    public sealed class Item { public string TemplateId = "item"; public int StackObjectsCount = 1; }
+    public class Item
+    {
+        public string Id = "item", TemplateId = "item", ShortName = "Item";
+        public int StackObjectsCount = 1;
+        public string LocalizedShortName() => ShortName;
+    }
+    public sealed class Ammo : Item { }
+    public enum CommandStatus { Begin, Succeed, Failed }
+    public sealed class Container { public string ID = "main"; }
+    public sealed class ItemAddress { public Container Container = new(); }
+    public sealed record AddItemEventArgs(Item Item, ItemAddress To, CommandStatus Status);
+    public sealed record RemoveItemEventArgs(Item Item, ItemAddress From, CommandStatus Status);
+    public sealed class InventoryController
+    {
+        public readonly HashSet<IItemRelatedView> Views = new();
+        public void RegisterView(IItemRelatedView view) => Views.Add(view);
+        public void UnregisterView(IItemRelatedView view) => Views.Remove(view);
+        public void Add(Item item, CommandStatus status = CommandStatus.Succeed)
+        {
+            foreach (var view in Views.OfType<IAddHandler>()) view.OnItemAdded(new(item, new(), status));
+        }
+        public void Remove(Item item)
+        {
+            foreach (var view in Views.OfType<IRemoveHandler>()) view.OnItemRemoved(new(item, new(), CommandStatus.Succeed));
+        }
+    }
     public sealed class Inventory
     {
         public int Reads;

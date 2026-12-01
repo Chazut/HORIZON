@@ -266,6 +266,13 @@ foreach (string path in new[] { dynamicMapsPath }.Where(File.Exists).Concat(args
 using var game = AssemblyDefinition.ReadAssembly(Path.Combine(root, "EscapeFromTarkov_Data/Managed/Assembly-CSharp.dll"), parameters);
 using var freecam = AssemblyDefinition.ReadAssembly(Path.Combine(root, "BepInEx/plugins/Terkoiz.Freecam/Terkoiz.Freecam.dll"), parameters);
 var entry = plugin.MainModule.GetType("Horizon.Plugin");
+var itemController = game.MainModule.GetType("EFT.InventoryLogic.ItemController");
+foreach (string method in new[] { "RegisterView", "UnregisterView" })
+    Check(itemController.Methods.Any(m => m.Name == method && m.IsPublic && m.Parameters.Single().ParameterType.FullName == "EFT.IItemRelatedView"),
+        "Spectator loot observer can use the installed inventory " + method);
+foreach (var (method, callback) in new[] { ("RaiseAddEvent", "SafeOnItemAddedInvoke"), ("RaiseRemoveEvent", "SafeOnItemRemovedInvoke") })
+    Check(itemController.Methods.Single(m => m.Name == method).Body.Instructions.Any(i => i.Operand is MethodReference call && call.Name == callback),
+        "Installed game forwards " + method + " to its registered views");
 var spatialAudio = game.MainModule.GetType("Audio.SpatialSystem.SpatialAudioSystem");
 Check(spatialAudio.Fields.Single(f => f.Name == "_audioRoomStorage").FieldType.FullName == "Audio.SpatialSystem.AudioRoomStorage" &&
     spatialAudio.Properties.Single(p => p.Name == "ListenerCurrentRoom").PropertyType.Name == "ISpatialAudioRoom" &&

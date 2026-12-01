@@ -61,6 +61,8 @@ In Fika, other living players get a label with their name and health. Labels sho
 
 With Satellite installed in solo or on the Fika raid host, F3 uses the action labels from its live map. The default layout puts the active squad tactic above the name and the current action directly below it. A third line can explain the action, such as why a squad is extracting. **Current action** and **COMET squad tactics** can be toggled separately. Custom row assignments still apply. Without Satellite, F3 reads the available AI mods directly.
 
+**PMC level** shows the profile level beside a USEC or BEAR bot's name. **Animate bot loot pickups** briefly displays the item name and stack count above bots that pick up gear within 25 metres of the spectator camera. Moving out of range hides the text immediately. Adjust **Loot pickup distance** in F12. The animation also respects **Show actions only for the followed bot**.
+
 Labels have a transparent background and outlined text. They show through scenery at any distance while the bot is on screen. Use the spectator menu or F12 to limit their range, require line of sight, or choose **BotDebug** or **Off**.
 
 Carried value estimates the entire equipped inventory, including gear and item stacks, using handbook prices. It is refreshed every five seconds; it is not profit earned during the raid. No Raid Review installation is needed.

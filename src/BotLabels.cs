@@ -71,9 +71,15 @@ internal sealed class BotLabels
             {
                 _rows = rows;
                 int next = 0;
+                int levelIndex = BotInfoRows.Index(BotLabelFields.PmcLevel);
                 for (int line = 1; line <= BotInfoRows.Count; line++)
-                    for (int index = 0; index < BotInfoRows.Count; index++)
-                        if (BotInfoRows.Get(rows, index) == line) _displayOrder[next++] = index;
+                {
+                    // Display the level beside the name. Field IDs stay stable for saved layouts.
+                    if (BotInfoRows.Get(rows, 0) == line) _displayOrder[next++] = 0;
+                    if (BotInfoRows.Get(rows, levelIndex) == line) _displayOrder[next++] = levelIndex;
+                    for (int index = 1; index < BotInfoRows.Count; index++)
+                        if (index != levelIndex && BotInfoRows.Get(rows, index) == line) _displayOrder[next++] = index;
+                }
             }
         }
         if (fields == BotLabelFields.None || roster.Labels.Count == 0) return;
@@ -110,6 +116,9 @@ internal sealed class BotLabels
         var sample = !bot.Human && (fields & BotLabelFields.HostData) != 0 ? _read(player, world, fields) : default;
         Array.Clear(_values, 0, _values.Length);
         if ((fields & BotLabelFields.Name) != 0) Set(BotLabelFields.Name, bot.Name);
+        if ((fields & BotLabelFields.PmcLevel) != 0 && player.Profile?.Info is { Level: > 0 } info &&
+            info.Settings?.Role is WildSpawnType.pmcBEAR or WildSpawnType.pmcUSEC)
+            Set(BotLabelFields.PmcLevel, $"Lv. {info.Level}");
         var kindFields = fields & (BotLabelFields.Type | BotLabelFields.RoleDetail);
         if (kindFields != 0)
         {

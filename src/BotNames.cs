@@ -20,10 +20,12 @@ internal static partial class BotNames
         ['є'] = "ye", ['ґ'] = "g", ['ў'] = "w"
     };
 
+    internal static string Plain(string value) => value.IndexOf('<') >= 0 ? RichText.Replace(value, "") : value;
+
     internal static string Display(string? nickname, string fallback)
     {
         if (string.IsNullOrEmpty(nickname)) return fallback;
-        string name = nickname.IndexOf('<') >= 0 ? RichText.Replace(nickname, "") : nickname;
+        string name = Plain(nickname);
         if (name.Length == 0) return fallback;
         if (!Cyrillic.IsMatch(name)) return name;
         return Known.TryGetValue(name, out var translated) ? translated : Words.Replace(name, TransliterateWord);

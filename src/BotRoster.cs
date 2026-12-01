@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using EFT;
+using EFT.InventoryLogic;
+using UnityEngine;
 
 namespace Horizon;
 
@@ -15,24 +17,38 @@ internal sealed class SpectatorBot
     public double? Value;
     public bool Visible, Human;
     public string LabelWithoutAction = "";
+    internal BotLootPickups? Pickups;
+
+    internal void WatchInventory(InventoryController? controller, LootCameraRange range)
+    {
+        if (ReferenceEquals(Pickups?.Controller, controller)) return;
+        if (Pickups != null) Pickups.Controller.UnregisterView(Pickups);
+        Pickups = controller != null ? new BotLootPickups(Player, controller, range) : null;
+    }
 }
 
 internal sealed class BotRoster
 {
     public readonly List<SpectatorBot> Bots = new();
     public readonly List<SpectatorBot> Labels = new();
-    private bool _includedHumans, _includedBots;
+    private bool _includedHumans, _includedBots, _watchLoot;
+    private readonly LootCameraRange _lootRange = new();
     private readonly Dictionary<string, SpectatorBot> _byId = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seen = new(StringComparer.Ordinal);
     private readonly List<string> _removed = new();
     private float _nextRefresh;
     internal Func<Player, (bool known, int? id)>? ReadHostSquad;
 
-    public void Refresh(GameWorld world, float now, bool includeHumans = false, bool includeBots = true)
+    public void Refresh(GameWorld world, float now, bool includeHumans = false, bool includeBots = true,
+        Camera? lootCamera = null, float lootDistance = 0)
     {
-        if (now < _nextRefresh && _includedHumans == includeHumans && _includedBots == includeBots) return;
+        bool watchLoot = includeBots && lootCamera != null && lootDistance > 0;
+        _lootRange.Camera = watchLoot ? lootCamera : null;
+        _lootRange.Metres = lootDistance;
+        if (now < _nextRefresh && _includedHumans == includeHumans && _includedBots == includeBots && _watchLoot == watchLoot) return;
         _includedHumans = includeHumans;
         _includedBots = includeBots;
+        _watchLoot = watchLoot;
         Labels.Clear();
         _nextRefresh = now + 1f;
         _seen.Clear();
@@ -47,6 +63,7 @@ internal sealed class BotRoster
             if (bot.Player != player) { bot.Visible = false; bot.NextDetails = bot.NextValue = 0; bot.Value = null; }
             bot.Player = player;
             bot.Human = human;
+            bot.WatchInventory(watchLoot && !human ? player.InventoryController : null, _lootRange);
             Labels.Add(bot);
             if (human)
             {
@@ -86,7 +103,11 @@ internal sealed class BotRoster
         }
         _removed.Clear();
         foreach (var id in _byId.Keys) if (!_seen.Contains(id)) _removed.Add(id);
-        foreach (var id in _removed) _byId.Remove(id);
+        foreach (var id in _removed)
+        {
+            _byId[id].WatchInventory(null, _lootRange);
+            _byId.Remove(id);
+        }
         Bots.Sort((a, b) =>
         {
             int group = string.Compare(a.Group, b.Group, StringComparison.Ordinal);
@@ -96,8 +117,17 @@ internal sealed class BotRoster
         });
     }
 
+    public void StopWatchingLoot()
+    {
+        if (!_watchLoot) return;
+        _lootRange.Camera = null;
+        foreach (var bot in _byId.Values) bot.WatchInventory(null, _lootRange);
+        _watchLoot = false;
+    }
+
     public void Clear()
     {
+        StopWatchingLoot();
         Labels.Clear(); Bots.Clear(); _byId.Clear(); _seen.Clear(); _removed.Clear(); _nextRefresh = 0;
     }
 }

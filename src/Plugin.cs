@@ -418,7 +418,10 @@ public sealed partial class Plugin : BaseUnityPlugin
             SyncOverlay();
         }
         if ((_botToolsEnabled && _settings.ShowBotList.Value) || _overlay.Mode == SpectatorOverlay.BotInfo)
-            _roster.Refresh(world, Time.unscaledTime, _fika != null && _settings.ShowHumanLabels.Value && _overlay.Mode == SpectatorOverlay.BotInfo, _botToolsEnabled);
+            _roster.Refresh(world, Time.unscaledTime, _fika != null && _settings.ShowHumanLabels.Value && _overlay.Mode == SpectatorOverlay.BotInfo,
+                _botToolsEnabled, _overlay.Mode == SpectatorOverlay.BotInfo && _settings.ShowLootPickups.Value ? _camera.Camera : null,
+                _settings.LootPickupDistance.Value);
+        else _roster.StopWatchingLoot();
         if (_botToolsEnabled && _settings.ShowBotList.Value && _fika != null && !_fika.IsHost())
             _fikaFeed?.PollRoster(_roster, world, Time.unscaledTime);
         if (_overlay.Mode == SpectatorOverlay.BotInfo && _camera.Camera != null)
@@ -887,7 +890,10 @@ public sealed partial class Plugin : BaseUnityPlugin
                         GUILayout.EndHorizontal();
                     }
                 if (_botToolsEnabled)
+                {
+                    _settings.ShowLootPickups.Value = GUILayout.Toggle(_settings.ShowLootPickups.Value, "Animate bot loot pickups", _toggleStyle);
                     _settings.ActionsOnlyWhenFollowing.Value = GUILayout.Toggle(_settings.ActionsOnlyWhenFollowing.Value, "Show actions only for the followed bot", _toggleStyle);
+                }
                 _settings.ShowOccludedBots.Value = GUILayout.Toggle(_settings.ShowOccludedBots.Value, "Show labels through scenery", _toggleStyle);
                 _settings.LimitLabelDistance.Value = GUILayout.Toggle(_settings.LimitLabelDistance.Value, "Limit label distance (F12)", _toggleStyle);
                 if (_botToolsEnabled) GUILayout.Label("White: Scavs | Squad colors: PMCs | Red: bosses | Orange: guards | Violet: other factions", _textStyle);

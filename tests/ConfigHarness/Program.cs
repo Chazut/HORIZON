@@ -34,7 +34,12 @@ try
     Check(!new SpectatorSettings(new ConfigFile(path, false)).SatelliteMinimap.Value, "SatelliteOverlay opt-out survives a restart");
     Check(!fresh.UseSpectatorFov.Value && fresh.ShowHumanLabels.Value && fresh.ShowDistance.Value &&
         !fresh.ActionsOnlyWhenFollowing.Value && fresh.UseFikaSelection.Value && fresh.HideExtractedWeapon.Value, "Spectator roadmap defaults, including actions for everyone");
-    Check(fresh.LabelOptions.Length == 11 && fresh.LabelOptions.Select(x => x.Field).Distinct().Count() == 11
+    Check(fresh.ShowLootPickups.Value && fresh.LootPickupDistance.Value == 25f, "Animated bot loot defaults to 25 metres from the camera");
+    fresh.LootPickupDistance.Value = 12f;
+    fresh.ShowLootPickups.Value = false;
+    var lootSettings = new SpectatorSettings(new ConfigFile(path, false));
+    Check(!lootSettings.ShowLootPickups.Value && lootSettings.LootPickupDistance.Value == 12f, "Loot animation range and opt-out survive restart");
+    Check(fresh.LabelOptions.Length == BotInfoRows.Count && fresh.LabelOptions.Select(x => x.Field).Distinct().Count() == BotInfoRows.Count
         && fresh.VisibleLabelFields == BotLabelFields.All, "Every existing label field has an independent switch, on by default");
     foreach (var (field, setting) in fresh.LabelOptions)
     {

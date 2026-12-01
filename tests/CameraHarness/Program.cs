@@ -436,6 +436,7 @@ try { BotDebugHooks.DistanceTranspiler(new[] { transformCall }).ToArray(); throw
 catch (InvalidOperationException) { count++; }
 
 BotInfoTests.Run(Check);
+BotLootTests.Run(Check);
 Satellite.Client.SatelliteBotTests.Run(Check);
 AcousticRoomTests.Run(Check);
 FikaCameraTests.Run(Check);

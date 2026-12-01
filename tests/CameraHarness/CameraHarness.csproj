@@ -24,6 +24,7 @@
     <Compile Include="../../src/OptionalBotData.cs" Link="Production/OptionalBotData.cs" />
     <Compile Include="../../src/SatelliteBotActions.cs" Link="Production/SatelliteBotActions.cs" />
     <Compile Include="../../src/BotLabels.cs" Link="Production/BotLabels.cs" />
+    <Compile Include="../../src/BotLootPickups.cs" Link="Production/BotLootPickups.cs" />
     <Compile Include="../../src/BotLabelSample.cs" Link="Production/BotLabelSample.cs" />
     <Compile Include="../../src/BehaviorOwnership.cs" Link="Production/BehaviorOwnership.cs" />
     <Compile Include="../../src/OrbitBehaviorDecision.cs" Link="Production/OrbitBehaviorDecision.cs" />

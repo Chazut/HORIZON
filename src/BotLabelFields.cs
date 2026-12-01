@@ -18,20 +18,21 @@ internal enum BotLabelFields
     SquadTactic = 1 << 9,
 
     Difficulty = 1 << 10,
+    PmcLevel = 1 << 11,
 
     Actions = Action | SquadTactic,
     Behavior = Personality | Ghost | Actions,
     HostData = Health | CarriedValue | Behavior,
     Human = Name | Type | Distance | Health,
-    All = Difficulty | Human | RoleDetail | CarriedValue | Behavior
+    All = PmcLevel | Difficulty | Human | RoleDetail | CarriedValue | Behavior
 }
 
 internal static class BotInfoRows
 {
-    internal const int Count = 11;
+    internal const int Count = 12;
     // One hex digit per enum bit, starting with Name on the right. Identity and distance
     // share line 1, health and value use lines 2 and 3, Ghost and actions share line 4.
-    internal const ulong Defaults = 0x14443211111UL;
+    internal const ulong Defaults = 0x114443211111UL;
 
     internal static int Index(BotLabelFields field)
     {

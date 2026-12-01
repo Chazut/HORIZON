@@ -96,7 +96,7 @@ namespace EFT
     public enum EPointOfView { FirstPerson, FreeCamera, ThirdPerson }
     public enum WildSpawnType { pmcBEAR, pmcUSEC, assault, boss, follower, pmcBot }
     public class Settings { public WildSpawnType Role; public string BotDifficulty = "hard"; }
-    public class Info { public Settings Settings = new(); public string? GroupId; }
+    public class Info { public Settings Settings = new(); public string? GroupId; public int Level; }
     public class Profile { public string Nickname = "test"; public Info Info = new(); }
     public enum EBodyPart { Common }
     public struct ValueStruct { public float Current, Maximum; }
@@ -138,6 +138,7 @@ namespace EFT
         public AIData AIData = new();
         public PlayerBones? PlayerBones;
         public EFT.InventoryLogic.Inventory? Inventory = new();
+        public EFT.InventoryLogic.InventoryController? InventoryController = new();
         public UnityEngine.Vector3 Position => gameObject.transform.position;
         public UnityEngine.Vector2 Rotation { get; set; }
         public UnityEngine.Vector3 LookDirection = new(0, 0, 1);

@@ -260,6 +260,7 @@ internal static class BotInfoTests
         var world = new GameWorld();
         world.AllAlivePlayersList.Add(player);
         player.Profile.Nickname = "Alpha";
+        player.Profile.Info.Level = 37;
         player.transform.position = new Vector3(20, 0, 0);
         camera.transform.position = default;
         camera.Projection = new Vector3(.5f, .5f, 1);
@@ -283,6 +284,7 @@ internal static class BotInfoTests
         var expected = new (BotLabelFields field, string text)[]
         {
             (BotLabelFields.Name, "Alpha"), (BotLabelFields.Type, "PMC"), (BotLabelFields.RoleDetail, "USEC"),
+            (BotLabelFields.PmcLevel, "Lv. 37"),
             (BotLabelFields.Distance, "20 m"), (BotLabelFields.Personality, "Rat"), (BotLabelFields.Difficulty, "Difficulty: hard"),
             (BotLabelFields.Health, "Health: 225/440"), (BotLabelFields.CarriedValue, $"Loot value (carried): {1234d:N0} RUB"),
             (BotLabelFields.Ghost, "Ghost"), (BotLabelFields.Action, action)
@@ -292,8 +294,18 @@ internal static class BotInfoTests
             check(Caption(field) == text, $"Only {field} selected gives a single clean caption");
             check(!Caption(BotLabelFields.All & ~field).Contains(text), $"Hiding {field} removes it independently");
         }
-        var defaults = $"Alpha | PMC / USEC | Rat | 20 m | Difficulty: hard\nHealth: 225/440\nLoot value (carried): {1234d:N0} RUB\nGhost | COMET: Reload";
+        var defaults = $"Alpha | Lv. 37 | PMC / USEC | Rat | 20 m | Difficulty: hard\nHealth: 225/440\nLoot value (carried): {1234d:N0} RUB\nGhost | COMET: Reload";
         check(Caption(BotLabelFields.All) == defaults, "All fields preserve the original label order, separators and units");
+        foreach (var role in new[] { WildSpawnType.assault, WildSpawnType.pmcBot, WildSpawnType.boss, WildSpawnType.follower })
+        {
+            player.Profile.Info.Settings.Role = role;
+            check(Caption(BotLabelFields.PmcLevel) == "", $"{role} never shows a PMC level");
+        }
+        player.Profile.Info.Settings.Role = WildSpawnType.pmcBEAR;
+        check(Caption(BotLabelFields.Name | BotLabelFields.PmcLevel) == "Alpha | Lv. 37", "BEAR level appears next to the name");
+        player.Profile.Info.Level = 0;
+        check(Caption(BotLabelFields.PmcLevel) == "", "Unknown PMC level has no placeholder");
+        player.Profile.Info.Settings.Role = WildSpawnType.pmcUSEC;
         var custom = BotInfoRows.Set(BotInfoRows.Defaults, BotInfoRows.Index(BotLabelFields.Name), 8);
         custom = BotInfoRows.Set(custom, BotInfoRows.Index(BotLabelFields.Action), 1);
         labels.Update(roster, world, camera, tick, 0, true, BotLabelFields.Name | BotLabelFields.Action, null, custom);

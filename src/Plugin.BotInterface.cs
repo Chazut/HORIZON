@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace Horizon;
 
@@ -12,6 +13,7 @@ public sealed partial class Plugin
     private readonly GUIContent _labelContent = new();
     private readonly GUIContent _rowContent = new();
     private readonly BotLabelLayout _labelLayout = new();
+    private readonly List<(Rect Label, BotLootPickups Pickups)> _lootLabels = new();
     private static readonly Color[] SquadColors =
     {
         new(.32f, .86f, .81f), new(1f, .71f, .36f), new(.63f, .72f, 1f), new(.92f, .59f, .8f),
@@ -94,6 +96,8 @@ public sealed partial class Plugin
         var color = GUI.color;
         GUI.depth = -90;
         _labelLayout.Labels.Clear();
+        _lootLabels.Clear();
+        float now = Time.unscaledTime;
         var followed = _settings.ActionsOnlyWhenFollowing.Value ? FollowedActor : null;
         foreach (var bot in _roster.Labels)
         {
@@ -108,23 +112,55 @@ public sealed partial class Plugin
             var tint = bot.Human ? new Color(.55f, 1f, .8f) : BotColor(bot);
             var rect = _labelLayout.Add(head, new Vector2(width, height), screen, 12 * scale, _labelContent.text, tint);
             DrawLabelGuide(head, rect, tint, scale, _labelDashes);
+            if (_settings.ShowLootPickups.Value && (!_settings.ActionsOnlyWhenFollowing.Value || bot.Player == followed)
+                && bot.Pickups is { } pickups && pickups.HasVisibleText(now)) _lootLabels.Add((rect, pickups));
         }
         // Draw all captions over the connectors so a later line cannot cover earlier text.
         foreach (var label in _labelLayout.Labels)
         {
             var rect = label.Bounds;
             _labelContent.text = label.Text;
-            GUI.color = Color.white;
             var textRect = new Rect(rect.x + 10 * scale, rect.y + 6 * scale, rect.width - 20 * scale, rect.height - 12 * scale);
-            float outline = Mathf.Max(1f, scale);
-            for (int dx = -1; dx <= 1; dx += 2)
-                for (int dy = -1; dy <= 1; dy += 2)
-                    GUI.Label(new Rect(textRect.x + dx * outline, textRect.y + dy * outline, textRect.width, textRect.height), _labelContent, _labelOutlineStyle);
-            GUI.color = label.Tint;
-            GUI.Label(textRect, _labelContent, _labelStyle);
+            DrawOutlinedText(textRect, label.Tint, scale);
         }
+        foreach (var (rect, pickups) in _lootLabels) DrawLootText(rect, pickups, screen, now, scale);
+        _lootLabels.Clear();
         GUI.color = color;
         GUI.depth = depth;
+    }
+
+    private void DrawLootText(Rect label, BotLootPickups pickups, Vector2 screen, float now, float scale)
+    {
+        float rowHeight = _labelStyle!.lineHeight + 4f * scale;
+        int row = 0;
+        for (int i = pickups.Notices.Count - 1; i >= 0; i--)
+        {
+            var notice = pickups.Notices[i];
+            float age = now - notice.Started;
+            if (age >= BotLootPickups.Lifetime) break;
+            float rise = 24f * scale * age / BotLootPickups.Lifetime;
+            float alpha = Mathf.Clamp01(age / .12f) * Mathf.Clamp01((BotLootPickups.Lifetime - age) / .8f);
+            _labelContent.text = notice.Text;
+            float width = Mathf.Min(_labelStyle.CalcSize(_labelContent).x + 4f * scale, screen.x - 16f);
+            float x = Mathf.Clamp(label.center.x - width * .5f, 8f, screen.x - width - 8f);
+            // Near the top edge animate from below the caption so the text stays on screen.
+            float y = label.yMin >= pickups.Notices.Count * rowHeight + 30f * scale
+                ? label.yMin - (row + 1) * rowHeight - rise
+                : label.yMax + row * rowHeight + 24f * scale - rise;
+            DrawOutlinedText(new Rect(x, y, width, rowHeight), new Color(.65f, 1f, .55f, alpha), scale);
+            row++;
+        }
+    }
+
+    private void DrawOutlinedText(Rect rect, Color tint, float scale)
+    {
+        float outline = Mathf.Max(1f, scale);
+        GUI.color = new Color(1f, 1f, 1f, tint.a);
+        for (int dx = -1; dx <= 1; dx += 2)
+            for (int dy = -1; dy <= 1; dy += 2)
+                GUI.Label(new Rect(rect.x + dx * outline, rect.y + dy * outline, rect.width, rect.height), _labelContent, _labelOutlineStyle);
+        GUI.color = tint;
+        GUI.Label(rect, _labelContent, _labelStyle);
     }
 
     private static void DrawLabelGuide(Vector2 head, Rect label, Color tint, float scale, Texture2D dashes)

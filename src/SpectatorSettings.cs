@@ -17,6 +17,8 @@ internal sealed class SpectatorSettings
     public ConfigEntry<float> SpectatorFov { get; }
     public ConfigEntry<bool> ShowHumanLabels { get; }
     public ConfigEntry<bool> ShowDistance { get; }
+    public ConfigEntry<bool> ShowLootPickups { get; }
+    public ConfigEntry<float> LootPickupDistance { get; }
     public (BotLabelFields Field, ConfigEntry<bool> Setting)[] LabelOptions { get; }
     public ConfigEntry<int>[] LabelLines { get; }
     public ulong LabelRows { get; private set; } = BotInfoRows.Defaults;
@@ -94,12 +96,17 @@ internal sealed class SpectatorSettings
             SatelliteMinimap = config.Bind("Interface", "Use SatelliteOverlay minimap", true, "Follow the spectator camera or followed actor on SatelliteOverlay's minimap.");
             SpectatorMinimapPosition = config.Bind("Interface", "Spectator minimap position", new Vector2(1f, 1f), "Drag the minimap while spectating. X runs from left (0) to right (1), Y from bottom (0) to top (1). The map mod controls its position in normal raids.");
             ShowHumanLabels = config.Bind("Interface", "Show player labels", true, "Show Bot info labels for other living human players using your selected fields.");
+            ShowLootPickups = config.Bind("Interface", "Animate bot loot pickups", true, "Float the item name above a bot's F3 label when it picks up loot.");
+            LootPickupDistance = config.Bind("Interface", "Loot pickup distance", 25f, new ConfigDescription(
+                "Only show pickups by bots within this many metres of the spectator camera, both when they loot and while the text is visible.",
+                new AcceptableValueRange<float>(1f, 100f)));
             ShowDistance = config.Bind("Interface", "Show distance on labels", true, "Distance in metres from the free camera, or from the actor you are following.");
             (BotLabelFields, ConfigEntry<bool>) Label(BotLabelFields field, string name, string help) =>
                 (field, config.Bind("Bot info fields", name, true, help));
             LabelOptions = new[]
             {
                 Label(BotLabelFields.Name, "Name", "Show the character's name."),
+                Label(BotLabelFields.PmcLevel, "PMC level", "Show the profile level of USEC and BEAR bots."),
                 Label(BotLabelFields.Type, "Character type", "Show the type, such as PMC, Scav, Boss or Player."),
                 Label(BotLabelFields.RoleDetail, "Faction or role detail", "Show the bot's faction or named role when available, such as BEAR or Killa."),
                 Label(BotLabelFields.Personality, "SAIN personality", "Show the personality when SAIN provides it."),

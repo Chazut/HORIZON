@@ -101,6 +101,9 @@ internal static class FikaCameraTests
         check(navigator.Caption == "Sanja Zavodskoy (1/1)" && replica.Profile.Nickname == "Саня Заводской",
             "Cycling uses the same display name and preserves the network profile");
         var teammate = new FikaPlayer { ProfileId = "human-A" };
+        teammate.Profile.Info.Level = 45;
+        replica.Profile.Info.Level = 28;
+        replica.Profile.Info.Settings.Role = WildSpawnType.pmcBEAR;
         teammate.Profile.Nickname = "Teammate";
         world.RegisterPlayer(teammate);
         native.Select(teammate, true);
@@ -131,6 +134,7 @@ internal static class FikaCameraTests
         Refresh(5, null);
         var human = roster.Labels.Single(p => p.Human);
         var ai = roster.Bots.Single();
+        check(ai.Label.Contains("Lv. 28") && !human.Label.Contains("Lv."), "Observed Fika PMCs show their replicated level and human teammates never do");
         check(human.Label == "Teammate | Player | 6 m\nHealth: 350/440" && samples == 1, "Freecam human label uses replicated health without asking the host for AI data");
         Refresh(6, teammate);
         check(ai.Label.Contains("20 m") && human.Label.Contains("0 m"), "Both labels measure from the followed actor");
