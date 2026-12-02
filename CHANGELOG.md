@@ -1,3 +1,26 @@
+# HORIZON 1.5.0 | See what the squad is doing
+
+## Bot labels
+
+- **PMC levels.** F3 shows the level beside each USEC or BEAR bot's name. You can hide it or move it to another line.
+- **Actions from Satellite.** With Satellite installed, F3 uses the same action labels as its live map. In Fika, the raid host supplies them.
+- **Squad tactics.** The default layout puts the squad tactic above the name and the bot's own action below it. Each has its own toggle.
+- **Reasons under the action.** An extra line can explain what prompted the action, such as why an ORBIT squad is heading to extract.
+- **Why a PMC broke contact.** With COMET 1.3.0, you can see why a PMC pulled back while still seeing its movement, such as a zigzag. Toggle "Show COMET withdrawal reason" to hide the reason.
+
+## Loot pickups
+
+- **Floating loot names.** When a nearby bot picks something up, the item name and stack count briefly appear above it. You can turn the animation off.
+- **Pickup distance.** The default range is 25 m from the spectator camera. Adjust it in F12. The text disappears if you move out of range.
+- **Followed bot only.** Pickup animations respect "Show actions only for the followed bot".
+
+## SatelliteOverlay minimap
+
+- **Freecam tracking.** With ODT's SatelliteOverlay installed, its minimap arrow follows your camera after death or extraction.
+- **Follow a bot or teammate.** The arrow switches to the actor you're following. Your SatelliteOverlay filters and zoom still apply.
+- **Draggable minimap.** Hold Left Alt or open the HORIZON menu to drag it. HORIZON remembers the spectator position separately from your normal raid position.
+- **Optional integration.** "Use SatelliteOverlay minimap" is on by default when the overlay is available. You can switch it off in HORIZON.
+
 # HORIZON 1.4.1 — Native Dynamic Maps Tracking and Spectator Audio
 
 - **Native camera marker.** Dynamic Maps 1.3.1 now handles the marker in solo and Fika. The arrow follows your camera, even when you orbit a bot or teammate. HORIZON only applies its tracking patches to older builds that need them.
